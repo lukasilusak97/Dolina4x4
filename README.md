@@ -21,6 +21,7 @@ Natívna verzia webovej hry Dolina 4x4. Pôvodný webový zdroj je na porovnanie
 | `nastroje/benzinka.py`, `nastroje/blender/doplnky.py` | jednorazové úpravy, ktoré pridali benzínku do mapy a stierače, majáky, rampy a benzínku do modelov |
 | `nastroje/garaz.py`, `nastroje/blender/chodec.py` | jednorazové úpravy: garáž s rampou v mape a v modeli, hrdlá nádrží, pištole a postava hráča |
 | `nastroje/obchod.py`, `nastroje/tovar.py`, `nastroje/blender/servis.py` | jednorazové úpravy: obchod na benzínke v mape a v modeli, etikety a modely tovaru, otváracia kapota a nádobky pri motore |
+| `nastroje/pristroje.py`, `nastroje/blender/interier.py` | ciferníky a kontrolky palubných dosiek, jednorazová výmena vnútra kabín; ručičky a kontrolky potom riadi `Kreslenie/Pristroje.cs` |
 
 ## Skúšky
 

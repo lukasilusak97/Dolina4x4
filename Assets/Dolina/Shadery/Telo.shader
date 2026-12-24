@@ -11,7 +11,7 @@ Shader "Dolina/Telo"
         #include "Spolocne.hlsl"
         TEXTURE2D(_Obr); SAMPLER(sampler_Obr); TEXTURE2D_ARRAY(_Laky); SAMPLER(sampler_Laky);
         CBUFFER_START(UnityPerMaterial)
-        float4 _Obr_ST; half4 _Farba; float _Strany; float4 _BlatoA, _BlatoB, _BlatoP; half4 _Ziara[16]; float4 _Kab[3], _KabA, _KabB, _KabS; float _Stary; // BlatoP: výška vrchu, kolesá, vlhkosť, výška zeme pod autom
+        float4 _Obr_ST; half4 _Farba; float _Strany; float4 _BlatoA, _BlatoB, _BlatoP; half4 _Ziara[32]; float4 _Kab[3], _KabA, _KabB, _KabS; float _Stary; // BlatoP: výška vrchu, kolesá, vlhkosť, výška zeme pod autom
         CBUFFER_END
         float _Zem[75]; float4 _KolP, _KolX, _KolY, _KolZ; float4 _Pruz[4]; // pneumatika: výšky zeme pod behúňom, stred + mierka, smery; pružina: konce a smery koncov, všetko vo webe
 
@@ -55,7 +55,7 @@ Shader "Dolina/Telo"
             F vert(A v)
             {
                 F o; float3 n; Tvar(v, o.w, n); o.n = n; o.c = TransformWorldToHClip(Web(o.w)); o.f = FastSRGBToLinear(v.f.rgb) * _Farba.rgb; o.lp = v.p; o.ln = v.n; o.hm = Hmla(o.w); int l = (int)(v.d.x * 255. + .5) - 1; if (l == 3) o.f *= .5; // kov odráža menej rozptýleného svetla
-                o.d = half4(l, v.d.z, v.d.w, Mraky(o.w)); o.z = _Ziara[(int)(v.d.y * 255. + .5) & 15].rgb; o.uv = v.uv;
+                o.d = half4(l, v.d.z, v.d.w, Mraky(o.w)); o.z = _Ziara[(int)(v.d.y * 255. + .5) & 31].rgb; o.uv = v.uv;
                 #if defined(_PRUZINA)
                 o.f = _Farba.rgb; o.d.xyz = half3(-1, .15, 0); o.z = 0; o.lp = float3(v.p.x * 2., v.p.y, 0); o.ln = half3(0, 1, 0);
                 #endif
@@ -66,7 +66,7 @@ Shader "Dolina/Telo"
             {
                 half3 n = normalize(i.n) * (vpredu ? 1. : -1.), c = i.f; half M = i.d.y; float3 V = normalize(i.w - _Kam.xyz);
                 #if defined(_OBR)
-                half4 ob = SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv); c *= ob.rgb;
+                half4 ob = SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv); c *= ob.rgb; i.z *= ob.rgb;
                 #if defined(_VYREZ)
                 clip(ob.a - .5);
                 #endif

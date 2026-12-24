@@ -14,7 +14,7 @@ namespace Dolina.Kreslenie
     {
         class Lampa { public int Druh; public double3 P; public double R; }
         const int Najviac = 24; const double Otacky = 6.6; // maják, rad/s
-        readonly List<Lampa> lampy = new(); readonly Vector4[] lp = new Vector4[Najviac], ls = new Vector4[Najviac], lf = new Vector4[Najviac]; public readonly Vector4[] Sklo = new Vector4[16]; readonly bool zvlastDialkove; double cas; readonly Material mat; readonly MaterialPropertyBlock blok = new(); static Mesh stvorce;
+        readonly List<Lampa> lampy = new(); readonly Vector4[] lp = new Vector4[Najviac], ls = new Vector4[Najviac], lf = new Vector4[Najviac]; public readonly Vector4[] Sklo = new Vector4[32]; readonly bool zvlastDialkove; double cas; readonly Material mat; readonly MaterialPropertyBlock blok = new(); static Mesh stvorce;
         static readonly int LP = Shader.PropertyToID("_LampP"), LS = Shader.PropertyToID("_LampS"), LF = Shader.PropertyToID("_LampF");
         static readonly Color Teple = new(1, .84f, .58f), Biele = new(1, .93f, .80f), Studene = new(.93f, .97f, 1), Cervene = new(1, .03f, .01f), Oranzove = new(1, .36f, .02f);
 

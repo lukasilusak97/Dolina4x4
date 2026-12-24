@@ -17,7 +17,7 @@ namespace Dolina
         /// Kam sa kamera pozerá, v rovnakom uhle ako natočenie auta.
         public double Smer => Vnutri ? kam + hlava : smer + Bok;
         /// Pohľad z kabíny: kamera je pevne v ráme, prstom sa otáča hlava vodiča.
-        public bool Vnutri; double hlava, zdvih, kam; const double Sklopene = -.15;
+        public bool Vnutri; double hlava, zdvih, kam; const double Sklopene = -.32;
         /// Pohľad zboku na korbu pri nakladaní.
         public void NaKorbu() { Vnutri = false; Sklon = .36; Bok = .75; Dialka = 6 * Mierka; }
         bool menu; double predSklon, predDialka;

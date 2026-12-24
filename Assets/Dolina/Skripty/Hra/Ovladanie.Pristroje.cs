@@ -44,10 +44,11 @@ namespace Dolina
         public void PriPumpe(bool a) => priPumpe = a;
         void UkazPristroje(float dt)
         {
-            double plna = v.Zostava.Typ.Nadrz;
+            double plna = v.Zostava.Typ.Nadrz; bool dnu = Vnutri?.Invoke() == true; var gn = znakNafty.transform.parent.gameObject; if (gn.activeSelf == dnu) gn.SetActive(!dnu); // v kabíne to ukazuje palubná doska
+           
             float k = Mathf.Clamp01((float)(v.Palivo / plna)); bool malo = k < .15f; blika = Mathf.Repeat(blika + dt, 1); var c = malo ? Malo : Biela; hladina.sizeDelta = new Vector2(Mathf.Max(8, 70 * k), 8); imHladina.color = c; imHladina.enabled = k > .01f; znakNafty.color = malo && blika > .5f ? Slaba : c; litre.color = c; litre.text = Mathf.CeilToInt((float)v.Palivo) + " l";
             for (int i = 0; i < 5; i++) Stav(tDruhy[i], (v.Svetla & Druhy[i].s) != 0, Color.clear); Stav(tStierace, v.Stierace > 0); tStierace.Znak.color = v.Stierace == 1 ? new Color(Biela.r, Biela.g, Biela.b, .7f) : Biela; Stav(tPohlad, Vnutri?.Invoke() == true); tVystup.Znak.color = SmieVystupit ? Biela : new Color(Biela.r, Biela.g, Biela.b, .45f);
-            var se = v.Servis; for (int i = 0; i < 3; i++) kontrolky[i].enabled = i == 0 ? se.KontrolkaOleja : i == 1 ? se.KontrolkaTeploty && (se.Teplota < .8 || Mathf.Repeat(Time.unscaledTime, 1) < .5f) : se.KontrolkaBaterie;
+            var se = v.Servis; for (int i = 0; i < 3; i++) kontrolky[i].enabled = !dnu && (i == 0 ? se.KontrolkaOleja : i == 1 ? se.KontrolkaTeploty && (se.Teplota < .8 || Mathf.Repeat(Time.unscaledTime, 1) < .5f) : se.KontrolkaBaterie);
             bool nejde = v.BezNafty || !se.Nastartuje && v.Motor.Stav == StavMotora.Zhasnuty; tOdtah.R.gameObject.SetActive((v.BezNafty || se.Stoji) && !priPumpe && Stoji && !tVratit.R.gameObject.activeSelf); if (nejde) tMotor.Znak.color = new Color(Biela.r, Biela.g, Biela.b, .45f); else tMotor.Znak.color = Biela; foreach (var t in new[] { tMotor }) if (t.Nejde > 0) t.Pozadie.color = new Color(.78f, .16f, .10f, .95f);
         }
     }
