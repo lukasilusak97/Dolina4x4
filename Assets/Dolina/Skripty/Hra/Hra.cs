@@ -15,7 +15,7 @@ namespace Dolina
     {
         const double StartX = -670.8, StartZ = 654.4, StartYaw = -.6260; // odpočívadlo pri hlavnej ceste
         public Krajina Svet; public Vodic Vodic; public Vykreslenie Obraz; public Camera Kamera; public readonly Sledovacia Sledovacia = new(); public Ovladanie Ovladanie; public Menu Menu; public bool VMenu => Menu != null && Menu.Zobrazene; bool rozohrana; public Vstup? Umely; // Umely: namiesto prstov pri skúške 
-        public Ozvucenie Zvuk; public Spolu Spolu; public Spina Spina => auto.Spina; public Kotva Kotva => kotva; public KresliLano KresliLano => lano; KresliAuto auto; KresliLano lano; Kotva kotva; bool pamataj; float posun;
+        public Ozvucenie Zvuk; public Spolu Spolu; public Spina Spina => auto.Spina; public Kotva Kotva => kotva; public KresliLano KresliLano => lano; Repro repro; public string StavZvuku => Ovladanie.Ticho ? "vypnutý" : Zvuk == null || repro.Bezi && Zvuk.Nahravky.Pocut ? "zapnutý" : repro.Bezi ? "chýbajú nahrávky" : "zariadenie ho nepúšťa"; KresliAuto auto; KresliLano lano; Kotva kotva; bool pamataj; float posun;
 
         void Start()
         {
@@ -25,7 +25,7 @@ namespace Dolina
         public void Priprav(string id, double x = StartX, double z = StartZ, double yaw = StartYaw, bool skuska = false)
         {
             Svet = Krajina.Nacitaj(); Obraz = new Vykreslenie(Zdroje.Nacitaj(), Svet); Kamera = new GameObject("Kamera").AddComponent<Camera>(); Kamera.nearClipPlane = .25f; Kamera.farClipPlane = 3600; Kamera.fieldOfView = 52; Kamera.allowHDR = false; Kamera.clearFlags = CameraClearFlags.SolidColor; Kamera.backgroundColor = new Color(.6f, .6f, .58f); lano = new KresliLano(Obraz.Zdroje); if (skuska) return; pamataj = true;
-            Zvuk = new Ozvucenie(AudioSettings.outputSampleRate); Kamera.gameObject.AddComponent<Repro>().Miesac = Zvuk.Miesac; Zapoj(null); Ticho(PlayerPrefs.GetInt("ticho", 0) == 1); NoveAuto(id, x, z, yaw);
+            Zvuk = new Ozvucenie(AudioSettings.outputSampleRate); Kamera.gameObject.AddComponent<AudioListener>(); repro = Repro.Novy(Kamera.transform, Zvuk.Miesac); Zapoj(null); Ticho(PlayerPrefs.GetInt("ticho", 0) == 1); NoveAuto(id, x, z, yaw);
         }
         public void Zapoj(Camera c)
         {
@@ -66,7 +66,7 @@ namespace Dolina
         {
             if (Vodic == null) return; if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true) Spat(); // na Androide je to tlačidlo Späť
             if (VMenu) Menu.Citaj(); Spolu.Krok(); // v spoločnej hre svet beží, aj keď je hráč v menu
-            if (VMenu) { if (Spolu.Bezi) Vodic.Krok(dt, default); Kresli(dt); Menu.Ukaz(rozohrana, Ovladanie.Ticho, Obrazky[obrazok]); } else { var v = Umely ?? Ovladanie.Citaj(dt); if (VMenu) v = default; Krok(dt, v); Ovladanie.Ukaz(v, dt); }
+            if (VMenu) { if (Spolu.Bezi) Vodic.Krok(dt, default); Kresli(dt); Menu.Ukaz(rozohrana, StavZvuku, Obrazky[obrazok]); } else { var v = Umely ?? Ovladanie.Citaj(dt); if (VMenu) v = default; Krok(dt, v); Ovladanie.Ukaz(v, dt); }
             if (!Application.isEditor) Plynulost(Time.unscaledDeltaTime);
         }
         public void Krok(float dt, Vstup v) { Vodic.Krok(dt, v); Kresli(dt); Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); Ovladanie?.PriSklade(Svet.Stavby.PriSklade(p.x, p.z)); Zvuk?.Krok(dt, Vector3.Distance(Kamera.transform.position, Prevod.P(p))); }
@@ -86,7 +86,7 @@ namespace Dolina
 #if UNITY_STANDALONE && !UNITY_EDITOR
         /// Skúška zostavenej hry: Dolina.exe -snimka subor.png ju odfotí a skončí.
         System.Collections.IEnumerator Snimka(string kam) { for (int i = 0; i < 120; i++) yield return null; ScreenCapture.CaptureScreenshot(kam); for (int i = 0; i < 30; i++) yield return null; Application.Quit(); }
-        void OnEnable() { SkuskaSpolu.Skus(gameObject); var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-snimka"); if (i > 0) StartCoroutine(Snimka(a[i + 1])); }
+        void OnEnable() { SkuskaSpolu.Skus(gameObject); SkuskaZvuku.Skus(gameObject); var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-snimka"); if (i > 0) StartCoroutine(Snimka(a[i + 1])); }
 #endif
         void OnApplicationPause(bool p) { if (p) Uloz(); }
         void OnApplicationQuit() => Uloz();

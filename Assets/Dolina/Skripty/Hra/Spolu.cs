@@ -32,7 +32,7 @@ namespace Dolina
         void Zacni(Relacia s) { Sprava = ""; h.Vodic.Auto.Lano = null; hra = new Spolocna(s, h.Svet, () => h.Vodic) { Zanikol = Zmaz }; s.Vnutri = () => nastup = Cas; }
         public void Odid() { Sprava = ""; Zrus(); }
         void Zrus() { if (hra == null) return; hra.Dispose(); hra = null; nastup = -1; foreach (var d in auta.Keys.ToArray()) Zmaz(d); h.Ovladanie.Mena(null); }
-        void Zmaz(Duch d) { if (!auta.Remove(d, out var c)) return; c.Obraz.Dispose(); UnityEngine.Object.Destroy(c.Repro); }
+        void Zmaz(Duch d) { if (!auta.Remove(d, out var c)) return; c.Obraz.Dispose(); if (c.Repro != null) UnityEngine.Object.Destroy(c.Repro.gameObject); }
         /// Postaví naše auto na cestu k inému hráčovi.
         public void Ist(int miesto) { if (hra == null || !hra.Duchovia.TryGetValue(miesto, out var d) || !d.Vidno) return; var p = d.Druhy.P; h.NaCestu(p.x, p.z, null); h.DoHry(); }
 
@@ -51,7 +51,7 @@ namespace Dolina
         {
             if (hra == null) return; snimka++; var oko = h.Kamera.transform.position; var mena = new List<(string, Color, Vector3)>(); foreach (var d in hra.Duchovia.Values)
             {
-                var v = d.Vodic; if (!auta.TryGetValue(d, out var c)) { auta[d] = c = new Cudzi { Obraz = new KresliAuto(h.Obraz.Zdroje, v, h.Obraz.Koren), Repro = h.Kamera.gameObject.AddComponent<Repro>() }; c.Obraz.Spina.Zvonka = true; if (h.Zvuk != null) { c.Zvuk = new ZvukDruheho(h.Zvuk, v); c.Repro.Miesac = c.Zvuk.Miesac; } }
+                var v = d.Vodic; if (!auta.TryGetValue(d, out var c)) { auta[d] = c = new Cudzi { Obraz = new KresliAuto(h.Obraz.Zdroje, v, h.Obraz.Koren) }; c.Obraz.Spina.Zvonka = true; if (h.Zvuk != null) { c.Zvuk = new ZvukDruheho(h.Zvuk, v); c.Repro = Repro.Novy(h.Kamera.transform, c.Zvuk.Miesac); } }
                 var p = Prevod.P(d.Druhy.P); float l = Vector3.Distance(oko, p); bool vidno = d.Vidno && l < 700; c.Obraz.Ukaz(vidno); c.Zvuk?.Krok(dt, l, d.Teraz?.D.Otacky ?? 0, d.Teraz?.D.Zataz ?? 0, h.VMenu || h.Ovladanie.Ticho || !d.Vidno); if (!vidno) continue;
                 if (l < 60) v.Auto.Povrch(); v.Auto.Daleko = l > 28; var s = c.Obraz.Spina; var D = d.Teraz.D; Array.Copy(D.Pasy, s.Pasy, 8); s.Kolesa = D.Kolesa; s.Mokro = D.Mokro; c.Obraz.Svetla = D.Svetla; if (l < 130 || snimka % 3 == 0) { v.Riadenie.Krok(0, 0, v.Auto); c.Obraz.Kresli(dt); }
                 Lano(d); mena.Add((d.Hrac.Meno, Farby[d.Hrac.Miesto], p + Vector3.up * ((float)v.Auto.Obrys.Y1 + .9f)));

@@ -76,11 +76,11 @@ Shader "Dolina/Telo"
                 #if defined(_BLATO)
                 if (i.d.z < .5)
                 {
-                    float f = clamp((i.w.y - _BlatoP.w) / _BlatoP.x, 0., .999) * 7.; float b[8] = { _BlatoA.x, _BlatoA.y, _BlatoA.z, _BlatoA.w, _BlatoB.x, _BlatoB.y, _BlatoB.z, _BlatoB.w }; int k = (int)f; float d = lerp(b[k], b[min(k + 1, 7)], frac(f));
+                    float d = BlatoVo(i.w.y, _BlatoA, _BlatoB, _BlatoP), film, gd; half3 mc;
                     #if defined(_PNEU)
                     d = max(_BlatoP.y, d * .5);
                     #endif
-                    float3 q = i.lp * 9.; float s = Sum((q.xy + q.z * .73) * 6.4) * .6 + Sum((q.zy + q.x * .61) * 12.2) * .4, gd = smoothstep(.84 - d * .8, 1.14 - d * .8, s + .24) * min(1., d * 4.), film = min(1., d * 1.5) * (.35 + .5 * s); half3 mc = lerp(half3(.17, .125, .078), half3(.060, .042, .026), _BlatoP.z) * (.55 + .9 * s); c = lerp(lerp(c, mc * 1.15, film * .75), mc, gd); M *= (1. - gd) * (1. - film * .6);
+                    Blato(i.lp, d, _BlatoP.z, mc, film, gd); c = lerp(lerp(c, mc * 1.15, film * .75), mc, gd); M *= (1. - gd) * (1. - film * .6);
                 }
                 #endif
                 half3 rr = reflect(V, n); half li = i.d.w * Tien(Web(i.w)); half3 o = c * (SLNKO * max(dot(n, _Slnko), 0.) * li * (1. - M * .5) + (ZOblohy(n) + lerp(half3(.05, .045, .035), half3(.17, .19, .20), n.y * .5 + .5)) * (1. - M * .5));

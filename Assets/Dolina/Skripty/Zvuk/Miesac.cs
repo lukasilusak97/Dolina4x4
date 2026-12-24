@@ -24,7 +24,7 @@ namespace Dolina.Zvuk
         readonly Raz[] razy = new Raz[16]; readonly object zamok = new(); readonly float[] motor = new float[Blok]; readonly int fs; int zostalo;
         Prud hore, dole; double faza, ot, sm; float gh, gd, svet = 1, dial = 20000, hlas, obal, lp;
         public Slucka[] Slucky = Array.Empty<Slucka>();
-        public volatile float Otacky, Zataz, Volnobeh = 800, Vzdialenost = 1, Dialka = 20000, Hlasitost = 1; public volatile bool Vypnuty; public int Prechodov => (hore?.Prechodov ?? 0) + (dole?.Prechodov ?? 0);
+        public volatile float Otacky, Zataz, Volnobeh = 800, Vzdialenost = 1, Dialka = 20000, Hlasitost = 1; public volatile bool Vypnuty; public volatile int Volani; /* koľkokrát si zariadenie vypýtalo zvuk */ public int Prechodov => (hore?.Prechodov ?? 0) + (dole?.Prechodov ?? 0);
         public Miesac(int fs) { this.fs = fs; for (int i = 0; i < razy.Length; i++) razy[i] = new Raz(); }
 
         public void Vymen(MotorZvuk m, double volnobeh, Slucka[] slucky) { var h = m == null ? null : new Prud(m, 1); var d = m == null ? null : new Prud(m, 0); lock (zamok) { hore = h; dole = d; Slucky = slucky ?? Array.Empty<Slucka>(); Volnobeh = (float)volnobeh; ot = sm = 0; Otacky = 0; gh = gd = 0; foreach (var r in razy) r.U = null; } }
@@ -34,7 +34,7 @@ namespace Dolina.Zvuk
 
         public void Hraj(float[] von, int kanalov)
         {
-            if (Vypnuty) return;
+            Volani++; if (Vypnuty) return;
             lock (zamok)
             {
                 int n = von.Length / kanalov; for (int o = 0; o < n;) { if (zostalo == 0) { Priprav(); zostalo = Blok; } int h = Math.Min(zostalo, n - o), z = Blok - zostalo; for (int s = 0; s < h; s++) { float v = motor[z + s]; for (int c = 0; c < kanalov; c++) von[(o + s) * kanalov + c] += v; } o += h; zostalo -= h; }

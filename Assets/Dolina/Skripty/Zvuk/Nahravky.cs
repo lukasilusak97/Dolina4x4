@@ -24,6 +24,7 @@ namespace Dolina.Zvuk
         [Serializable] class PKus { public double[] t; public int[] z; }
         [Serializable] class PUsek { public string id; public double od, d; }
         readonly Popis popis = JsonUtility.FromJson<Popis>(Resources.Load<TextAsset>("zvuky/zvuky").text); readonly Dictionary<string, Usek> useky = new(); readonly Dictionary<string, WeakReference<MotorZvuk>> motory = new(); MotorZvuk posledny; // nahrávka motora ostane v pamäti, len kým ho niektoré auto používa
+        public bool Pocut { get; private set; } = true; // false: niektorá nahrávka sa v zariadení nerozbalila
         public Nahravky() => Pridaj(Nacitaj("podvozok"), popis.podvozok, "");
         public Usek Podla(string id) => useky.TryGetValue(id, out var u) ? u : null;
         void Pridaj(Zaznam z, PUsek[] p, string koniec) { foreach (var u in p) useky[u.id + koniec] = new Usek { Z = z, Od = u.od + z.Posun, D = u.d }; }
@@ -37,7 +38,7 @@ namespace Dolina.Zvuk
         {
             var c = Resources.Load<AudioClip>("zvuky/" + m); if (c.loadState != AudioDataLoadState.Loaded) c.LoadAudioData(); int n = c.samples, k = c.channels; var d = new short[n]; var kus = new float[65536 * k]; // po kúskoch, aby nahrávka nebola v pamäti raz navyše
             for (int o = 0; o < n; o += 65536) { c.GetData(kus, o); for (int i = 0, h = Math.Min(65536, n - o); i < h; i++) d[o + i] = (short)Mathf.Clamp(kus[i * k] * 32767, -32768, 32767); }
-            int naj = 0; for (int i = 0, h = Math.Min(n, (int)(c.frequency * .19)); i < h; i++) if (Math.Abs((int)d[i]) > Math.Abs((int)d[naj])) naj = i; var z = new Zaznam { D = d, Fs = c.frequency, Posun = (double)naj / c.frequency - popis.znacka }; Resources.UnloadAsset(c); return z; // značka na začiatku povie, o koľko kódovanie zvuk posunulo
+            int naj = 0; for (int i = 0, h = Math.Min(n, (int)(c.frequency * .19)); i < h; i++) if (Math.Abs((int)d[i]) > Math.Abs((int)d[naj])) naj = i; var z = new Zaznam { D = d, Fs = c.frequency, Posun = (double)naj / c.frequency - popis.znacka }; if (d[naj] == 0) { Pocut = false; Debug.LogError("Nahrávka je prázdna: " + m); } Resources.UnloadAsset(c); return z; // značka na začiatku povie, o koľko kódovanie zvuk posunulo
         }
     }
 }

@@ -42,6 +42,13 @@ half3 Krivka(half3 c)
 }
 half3 Von(half3 c, half4 hmla) { return FastSRGBToLinear(lerp(FastLinearToSRGB(Krivka(c)), hmla.rgb, hmla.a)); }
 
+// blato na aute: d je množstvo v danej výške, von farba, tenký povlak a hrubá vrstva
+float BlatoVo(float y, float4 a, float4 b, float4 p) { float f = clamp((y - p.w) / p.x, 0., .999) * 7.; float h[8] = { a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w }; int k = (int)f; return lerp(h[k], h[min(k + 1, 7)], frac(f)); }
+void Blato(float3 lp, float d, float vlhko, out half3 c, out float film, out float vrstva)
+{
+    float3 q = lp * 9.; float s = Sum((q.xy + q.z * .73) * 6.4) * .6 + Sum((q.zy + q.x * .61) * 12.2) * .4; vrstva = smoothstep(.84 - d * .8, 1.14 - d * .8, s + .24) * min(1., d * 4.); film = min(1., d * 1.5) * (.35 + .5 * s); c = lerp(half3(.17, .125, .078), half3(.060, .042, .026), vlhko) * (.55 + .9 * s);
+}
+
 float3 _LightDirection;
 float4 DoTiena(float3 p, float3 n) { float4 c = TransformWorldToHClip(ApplyShadowBias(p, n, _LightDirection)); return ApplyShadowClamping(c); }
 #endif

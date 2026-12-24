@@ -26,5 +26,6 @@ Natívna verzia webovej hry Dolina 4x4. Pôvodný webový zdroj je na porovnanie
 - `pwsh nastroje/unity.ps1 Dolina.Editor.Snimky.Odfot -Grafika` odfotí miesta na mape do `Build/snimky`; `-Len naklad` odfotí len snímky, ktorých meno tak začína
 - `pwsh nastroje/unity.ps1 Dolina.Editor.SpoluSkuska.Spusti` skúša spoločnú hru bez obrazu: pripojenie, koľaje, náraz, ťahanie, odchod hráčov, poškodené správy
 - `pwsh nastroje/spolu.ps1` zostaví hru pre Windows a spustí ju dvakrát proti sebe
+- `pwsh nastroje/zvuk.ps1` zmeria, či zo zostavenej hry ide zvuk
 - `pwsh nastroje/kontrola.ps1` zostaví hru pre Windows a odfotí ju na Vulkane
 - `pwsh nastroje/unity.ps1 Dolina.Editor.Nahraj.Jazdu` nahrá zvuk jazdy do `Build/zvuk`, `node nastroje/prenos/zvuk_porovnaj.mjs` ho porovná s webom

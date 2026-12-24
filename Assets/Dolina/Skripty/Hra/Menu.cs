@@ -51,9 +51,9 @@ namespace Dolina
             for (int i = 0; i < 3; i++) { bool je = i < r.Count; rHry[i].transform.parent.gameObject.SetActive(je); rStlac[i] = je ? r[i].Item3 : null; if (!je) continue; rHry[i].text = r[i].Item1; rBody[i].color = r[i].Item2; }
             tSprava.text = r.Count > 0 ? "" : Spolu.Bezi ? "Hra beží. Ostatní nech sú na tej istej Wi-Fi a otvoria Hrať spolu, uvidia tam „" + Spolu.MojeMeno + "“." : Spolu.Pripaja ? "Pripájam sa…" : (Spolu.Sprava != "" ? Spolu.Sprava + "\n" : "") + "Hľadám hry v tejto Wi-Fi…"; tSpolu.text = Spolu.Bezi ? "Odísť zo spoločnej hry" : Spolu.Pripaja ? "Zrušiť" : "Založiť hru"; tJazdit.text = Spolu.Bezi ? "Jazdiť" : "Späť";
         }
-        public void Ukaz(bool rozohrana, bool ticho, string obraz)
+        public void Ukaz(bool rozohrana, string zvuk, string obraz)
         {
-            Okraje(); UkazSpolu(); nova.GetComponent<CanvasRenderer>().SetAlpha(Spolu != null && Spolu.Bezi ? .35f : 1); tHraj.text = rozohrana ? "Pokračovať" : "Hrať"; tZvuk.text = ticho ? "Zvuk: vypnutý" : "Zvuk: zapnutý"; tObraz.text = "Obraz: " + obraz; var z = zostava(); foreach (var a in auta) Stav(a.Value, a.Key == z.Podvozok.Id, Slaba);
+            Okraje(); UkazSpolu(); nova.GetComponent<CanvasRenderer>().SetAlpha(Spolu != null && Spolu.Bezi ? .35f : 1); tHraj.text = rozohrana ? "Pokračovať" : "Hrať"; tZvuk.text = "Zvuk: " + zvuk; tObraz.text = "Obraz: " + obraz; var z = zostava(); foreach (var a in auta) Stav(a.Value, a.Key == z.Podvozok.Id, Slaba);
             for (int i = 0; i < korby.Length; i++) { string id = z.KorbaPodla(i); korby[i].R.gameObject.SetActive(id != null); if (id == null) continue; ((RawImage)korby[i].Znak).texture = Obr($"korba_{z.Podvozok.Id}_{id}"); Stav(korby[i], id == z.KorbaId, Slaba); }
         }
     }
