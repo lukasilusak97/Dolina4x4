@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Dolina.Vozidla
 {
     /// Motor. Zvuk patrí motoru, nie vozidlu; do každého vozidla sa dá namontovať ktorýkoľvek. Chyti a Ide: kedy pri štartovaní motor chytí a odkedy má auto ťah (s).
-    public class TypMotora { public string Id, Nazov; public double Chyti, Ide, Volnobeh, Max, Turbo; }
+    public class TypMotora { public string Id, Nazov; public double Chyti, Ide, Volnobeh, Max, Turbo, Olej, Chladic; } // Olej a Chladic: náplň v litroch
 
     /// Čo je okolo motora: otáčky kardanu, stupne, výfuk, brzdy, pohon náprav a uzávierky.
     public enum Vybava { Nema, Volba, Stale }
@@ -21,10 +21,10 @@ namespace Dolina.Vozidla
     {
         public static readonly TypMotora[] Motory =
         {
-            new() { Id = "diesel-r4", Nazov = "Štvorvalec z dodávky", Chyti = 1.1, Ide = 1.6, Volnobeh = 830, Max = 2500, Turbo = .8 },
-            new() { Id = "diesel-vozik", Nazov = "Štvorvalec z malého nákladiaka", Chyti = 1.1, Ide = 1.6, Volnobeh = 830, Max = 2700, Turbo = .8 },
-            new() { Id = "diesel-r6", Nazov = "Šesťvalec z ťahača", Chyti = 1.5, Ide = 2, Volnobeh = 610, Max = 1950, Turbo = 1.1 },
-            new() { Id = "diesel-bus", Nazov = "Šesťvalec z autobusu", Chyti = 1.5, Ide = 2, Volnobeh = 690, Max = 1900, Turbo = 1 }
+            new() { Id = "diesel-r4", Nazov = "Štvorvalec z dodávky", Chyti = 1.1, Ide = 1.6, Volnobeh = 830, Max = 2500, Turbo = .8, Olej = 8, Chladic = 10 },
+            new() { Id = "diesel-vozik", Nazov = "Štvorvalec z malého nákladiaka", Chyti = 1.1, Ide = 1.6, Volnobeh = 830, Max = 2700, Turbo = .8, Olej = 8, Chladic = 10 },
+            new() { Id = "diesel-r6", Nazov = "Šesťvalec z ťahača", Chyti = 1.5, Ide = 2, Volnobeh = 610, Max = 1950, Turbo = 1.1, Olej = 16, Chladic = 20 },
+            new() { Id = "diesel-bus", Nazov = "Šesťvalec z autobusu", Chyti = 1.5, Ide = 2, Volnobeh = 690, Max = 1900, Turbo = 1, Olej = 16, Chladic = 20 }
         };
         public static readonly TypVozidla[] Vozidla =
         {
@@ -65,6 +65,8 @@ namespace Dolina.Vozidla
         public List<Kvader> Telesa => Korba == null ? new() : Korba.telesa.Select(t => new Kvader { X0 = t.h[0], X1 = t.h[1], Y0 = t.h[2], Y1 = t.h[3], W = t.h[4], WHore = t.h[4], Kg = t.h[5] }).Concat(Naklad.Telesa()).ToList();
         public double Hmotnost => Podvozok.Hmotnost + (Korba?.kg ?? 0) + Naklad.Kg;
         /// Podiely otáčok motora a kardanu na stupňoch, prispôsobené namontovanému motoru.
+        /// Koľko litrov sa zmestí do nádržky tejto kvapaliny; 0 pri dieloch, ktoré sa menia celé.
+        public double Litrov(Diel d) => d switch { Diel.Olej => Motor.Olej, Diel.Chladiaca => Motor.Chladic, Diel.Ostrekovac => Podvozok.Nakladiak ? 8 : 4, Diel.Brzdova => 1, _ => 0 };
         public double[] Prevody => Typ.Stupne.Select(s => Typ.Drzi * Motor.Max / (Typ.Kardan * s)).ToArray();
     }
 }

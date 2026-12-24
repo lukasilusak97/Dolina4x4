@@ -26,12 +26,12 @@ namespace Dolina
         {
             snimka++; bool peso = Sedim == null && !VMenu; var ka = kresli[Auto.Id]; if (peso) Oci(dt); else { var oko = ka.Oko; if (Sedim != null && Miesto == 1) oko.z = -oko.z; Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform, oko); }
             Kamera.nearClipPlane = peso ? .09f : Zdnu ? .06f : .25f; Kamera.fieldOfView = peso ? 62 : Zdnu ? 64 : 52; Odsun(dt); var f = VMenu ? Auto.Stred : Kde; Obraz.Vlnky.Stred(f.x, f.z); double zdvih = 0; foreach (var s in Park.Stroje) if (s.Faza >= Faza.Zdvih) zdvih = s.Zdvih; Obraz.Rampa(zdvih); Obraz.Kresli(Kamera, dt);
-            foreach (var s in Park.Stroje) KresliStroj(s, dt); Hadice(dt); Spolu?.Kresli(dt); Obraz.Dokonci(dt);
+            foreach (var s in Park.Stroje) KresliStroj(s, dt); Hadice(dt); KresliVeci(dt); Spolu?.Kresli(dt); Obraz.Dokonci(dt);
             if (Zvuk != null && pocut != null) { Auto.Kde(out var x, out var y, out var z, out _); Zvuk.Krok(dt, Vector3.Distance(Kamera.transform.position, Prevod.P(x, y, z)), Zdnu); var d = Auto.Doplnky; d.Otacky = Zvuk.Otacky / Vodic.Zostava.Motor.Max; d.Zataz = Zvuk.Zataz; }
         }
         void KresliStroj(Stroj s, float dt)
         {
-            var k = kresli[s.Id]; var v = s.Vodic; float l = Vector3.Distance(Kamera.transform.position, Prevod.P(s.Druhy.P)); bool vidno = s.Vidno && l < 900; k.Ukaz(vidno); k.Zdnu = s == Auto && Zdnu; if (!vidno) return; v.Auto.Daleko = l > 28; bool bezi = !VMenu || Spolu != null && Spolu.Bezi; k.Hybe = bezi && l < 70;
+            var k = kresli[s.Id]; var v = s.Vodic; k.Kapota = s.Kapota; float l = Vector3.Distance(Kamera.transform.position, Prevod.P(s.Druhy.P)); bool vidno = s.Vidno && l < 900; k.Ukaz(vidno); k.Zdnu = s == Auto && Zdnu; if (!vidno) return; v.Auto.Daleko = l > 28; bool bezi = !VMenu || Spolu != null && Spolu.Bezi; k.Hybe = bezi && l < 70;
             if (!s.Moje) { if (l < 60) v.Auto.Povrch(); var D = s.Duch.Teraz.D; Array.Copy(D.Pasy, k.Spina.Pasy, 8); k.Spina.Kolesa = D.Kolesa; k.Spina.Mokro = D.Mokro; k.Otacky = D.Otacky; k.Zataz = D.Zataz; v.Riadenie.Krok(0, 0, v.Auto); }
             else
             { // dym z výfuku ide podľa tých istých otáčok a záťaže, ktoré je počuť

@@ -14,7 +14,8 @@ namespace Dolina.Siet
     public class Spolocna : IDisposable
     {
         public const int Vodic = 0, Spolujazdec = 1, Beriem = 2, Vystupujem = 3; // čo sa dá od hostiteľa žiadať; Beriem: chcem na aute meniť časti
-        public readonly Relacia Siet; public readonly SortedDictionary<int, Clovek> Ludia = new(); readonly Park park; readonly Clovek ja; double cas; public Action Vstupil; readonly string[] poslane = new string[2];
+        public readonly Relacia Siet; public readonly SortedDictionary<int, Clovek> Ludia = new(); readonly Park park; readonly Clovek ja; double cas; public Action Vstupil; readonly string[] poslane = new string[2]; int tovar = -1; const int Hlava = 7 + Servis.Bajtov; // Hlava: číslo auta, rampa a kapota, zdvih, nafta a servis pred polohou
+       
         public Spolocna(Relacia s, Park park, Clovek ja)
         {
             Siet = s; this.park = park; this.ja = ja; s.Prisiel = h => { if (!Ludia.ContainsKey(h.Miesto)) Ludia[h.Miesto] = new Clovek(); }; s.Odisiel = Odisiel; s.Udaje = Prijmi; s.Smie = Smie; s.Novy = Privitaj; s.Kde = () => (ja.P.x, ja.P.z);
@@ -23,11 +24,12 @@ namespace Dolina.Siet
         }
         public int Ja => Siet.Ja;
         /// Po skončení spoločnej hry pokračuje každý sám: autá, ktoré počítali iní, prevezme.
-        public void Dispose() { Siet.Dispose(); Ludia.Clear(); foreach (var a in park.Stroje) { for (int i = 0; i < 2; i++) a.Sedi[i] = a.Sedi[i] >= 0 && a.Sedi[i] == Ja ? 0 : -1; if (a.Sedi[0] < 0 && a.Sedi[1] == 0) { a.Sedi[0] = 0; a.Sedi[1] = -1; } a.Vlastnik = 0; a.Prevezmi(); } }
+        public void Dispose() { foreach (int m in Siet.Hraci.Keys) if (m != Ja) Pusti(m); Siet.Dispose(); Ludia.Clear(); foreach (var a in park.Stroje) { for (int i = 0; i < 2; i++) a.Sedi[i] = a.Sedi[i] >= 0 && a.Sedi[i] == Ja ? 0 : -1; if (a.Sedi[0] < 0 && a.Sedi[1] == 0) { a.Sedi[0] = 0; a.Sedi[1] = -1; } a.Vlastnik = 0; a.Prevezmi(); } }
 
-        void Odisiel(Hrac h) { Ludia.Remove(h.Miesto); if (!Siet.Hostitel) return; foreach (var a in park.Stroje) { for (int i = 0; i < 2; i++) if (a.Sedi[i] == h.Miesto) a.Sedi[i] = -1; if (a.Vlastnik == h.Miesto) a.Vlastnik = 0; } Rozposli(); }
+        void Pusti(int m) { if (Siet.Hostitel) park.Tovary.Pusti(m, Ludia.TryGetValue(m, out var c) && c.Je ? c.P : ja.P); }
+        void Odisiel(Hrac h) { Pusti(h.Miesto); Ludia.Remove(h.Miesto); if (!Siet.Hostitel) return; foreach (var a in park.Stroje) { for (int i = 0; i < 2; i++) if (a.Sedi[i] == h.Miesto) a.Sedi[i] = -1; if (a.Vlastnik == h.Miesto) a.Vlastnik = 0; } Rozposli(); }
         /// Nováčik dostane autá a miesta skôr než čokoľvek iné.
-        IEnumerable<(Sprava, byte[])> Privitaj() { foreach (var a in park.Stroje) yield return (Sprava.Auto, Opis(a)); yield return (Sprava.Miesta, Tabulka()); }
+        IEnumerable<(Sprava, byte[])> Privitaj() { foreach (var a in park.Stroje) yield return (Sprava.Auto, Opis(a)); yield return (Sprava.Miesta, Tabulka()); yield return (Sprava.Tovar, park.Tovary.Zbal()); }
         static byte[] Opis(Stroj a) { using var m = new MemoryStream(); using var w = new BinaryWriter(m, Encoding.UTF8); w.Write((byte)a.Id); w.Write(Stroj.Text(a.Vodic.Zostava)); w.Write((float)a.Palivo); w.Flush(); return m.ToArray(); }
         byte[] Tabulka() { var b = new byte[6]; foreach (var a in park.Stroje) { b[a.Id * 3] = (byte)a.Vlastnik; b[a.Id * 3 + 1] = (byte)(a.Sedi[0] + 1); b[a.Id * 3 + 2] = (byte)(a.Sedi[1] + 1); } return b; }
         void Rozposli() { Siet.Posli(Sprava.Miesta, Tabulka()); Vlastnictvo(); }
@@ -40,8 +42,10 @@ namespace Dolina.Siet
             switch (druh)
             {
                 case Sprava.Clovek: if (Ludia.TryGetValue(h.Miesto, out var c)) c.Prijmi(d, cas); break;
-                case Sprava.Stav: { if (d.Length < 8 || d[0] >= park.Stroje.Length) return; var a = park.Stroje[d[0]]; if (a.Moje || a.Vlastnik != h.Miesto) return; float palivo = BitConverter.ToSingle(d, 3); if (palivo >= 0 && palivo < 1000) a.Palivo = palivo; a.Faza = (Faza)Math.Min((byte)Faza.Dole, d[1]); a.Zdvih = Math.Min(d[2] / 200.0, 1); a.Duch.Prijmi(d.AsSpan(7).ToArray(), cas); break; }
+                case Sprava.Stav: { if (d.Length <= Hlava || d[0] >= park.Stroje.Length) return; var a = park.Stroje[d[0]]; if (a.Moje || a.Vlastnik != h.Miesto) return; float palivo = BitConverter.ToSingle(d, 3); if (palivo >= 0 && palivo < 1000) a.Palivo = palivo; a.Faza = (Faza)Math.Min((byte)Faza.Dole, d[1] & 127); a.Kapota = d[1] > 127; a.Zdvih = Math.Min(d[2] / 200.0, 1); a.Vodic.Servis.Rozbal(d.AsSpan(7)); a.Duch.Prijmi(d.AsSpan(Hlava).ToArray(), cas); break; }
                 case Sprava.Auto: Auto(d, h.Miesto); break;
+                case Sprava.Tovar: if (!Siet.Hostitel && h.Miesto == 0) park.Tovary.Rozbal(d); break;
+                case Sprava.Ukon: if (Siet.Hostitel) park.Tovary.Prijmi(h.Miesto, d, Ludia.TryGetValue(h.Miesto, out var kto) ? kto.P : default); break;
                 case Sprava.Miesta: if (Siet.Hostitel || h.Miesto != 0 || d.Length != 6) return; foreach (var a in park.Stroje) { a.Vlastnik = d[a.Id * 3]; for (int i = 0; i < 2; i++) { int m = d[a.Id * 3 + 1 + i] - 1; a.Sedi[i] = m < Relacia.Najviac ? m : -1; } } Vlastnictvo(); break;
                 case Sprava.Chcem: if (Siet.Hostitel && d.Length == 2 && d[0] < park.Stroje.Length) Vybav(h.Miesto, d[0], d[1]); break;
             }
@@ -54,6 +58,7 @@ namespace Dolina.Siet
 
         /// Vypýta si miesto, vystúpenie alebo auto na výmenu častí.
         public void Chcem(int auto, int co) { if (Siet.Hostitel) Vybav(Ja, auto, co); else Siet.Posli(Sprava.Chcem, new[] { (byte)auto, (byte)co }); }
+        public void Ziadaj(Ukon u, int id, double3 p, double cislo) { if (Siet.Hostitel) park.Tovary.Vykonaj(Ja, u, id, p, cislo, ja.P); else Siet.Posli(Sprava.Ukon, Tovary.Ziadost(u, id, p, cislo)); }
         void Vybav(int kto, int auto, int co)
         {
             var a = park.Stroje[auto]; if (co == Vystupujem) { foreach (var q in park.Stroje) Vstan(q, kto); }
@@ -67,11 +72,12 @@ namespace Dolina.Siet
         public void Krok(double cas, double dt)
         {
             this.cas = cas; if (Ja >= 0) foreach (var a in park.Stroje) { if (!a.Moje) { poslane[a.Id] = null; continue; } string t = Stroj.Text(a.Vodic.Zostava); if (poslane[a.Id] == t) continue; poslane[a.Id] = t; Siet.Posli(Sprava.Auto, Opis(a)); }
+            if (Siet.Hostitel && tovar != park.Tovary.Revizia) { tovar = park.Tovary.Revizia; Siet.Posli(Sprava.Tovar, park.Tovary.Zbal()); }
             Siet.Krok(cas, Polohy); if (!Siet.Bezi) return; foreach (var a in park.Stroje) if (!a.Moje) { a.Duch.Krok(cas); a.Obnov(); } foreach (var c in Ludia.Values) c.Krok(dt);
         }
         IEnumerable<(Sprava, byte[])> Polohy()
         {
-            yield return (Sprava.Clovek, ja.Zbal()); foreach (var a in park.Stroje) { if (!a.Moje) continue; var s = Stav.Zbal(a.Vodic, a.Doplnky, cas, a.Kotva); var d = new byte[s.Length + 7]; d[0] = (byte)a.Id; d[1] = (byte)a.Faza; d[2] = (byte)Math.Round(V.Clamp(a.Zdvih, 0, 1) * 200); BitConverter.TryWriteBytes(d.AsSpan(3), (float)a.Palivo); s.CopyTo(d, 7); yield return (Sprava.Stav, d); }
+            yield return (Sprava.Clovek, ja.Zbal()); foreach (var a in park.Stroje) { if (!a.Moje) continue; var s = Stav.Zbal(a.Vodic, a.Doplnky, cas, a.Kotva); var d = new byte[s.Length + Hlava]; d[0] = (byte)a.Id; d[1] = (byte)((byte)a.Faza | (a.Kapota ? 128 : 0)); d[2] = (byte)Math.Round(V.Clamp(a.Zdvih, 0, 1) * 200); BitConverter.TryWriteBytes(d.AsSpan(3), (float)a.Palivo); a.Vodic.Servis.Zbal(d.AsSpan(7)); s.CopyTo(d, Hlava); yield return (Sprava.Stav, d); }
         }
 
         /// Miesto na ceste blízko bodu, kde okolo nikto nestojí.

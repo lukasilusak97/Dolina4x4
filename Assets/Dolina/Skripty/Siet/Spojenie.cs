@@ -3,7 +3,7 @@ using System.Net.Sockets;
 
 namespace Dolina.Siet
 {
-    public enum Sprava : byte { Ahoj = 1, Vitaj, Hrac, Stav, Kolaje, Odisiel, Plno, Auto, Miesta, Chcem, Clovek }
+    public enum Sprava : byte { Ahoj = 1, Vitaj, Hrac, Stav, Kolaje, Odisiel, Plno, Auto, Miesta, Chcem, Clovek, Tovar, Ukon }
 
     /// Jedno spojenie TCP s inou hrou. Nikdy nečaká: čo sa hneď neodošle, ostane v zásobníku. Správa je dĺžka (4 bajty), druh, číslo hráča a údaje.
     public class Spojenie : IDisposable

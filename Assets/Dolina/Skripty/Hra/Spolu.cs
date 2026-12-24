@@ -42,7 +42,7 @@ namespace Dolina
         void Stis(int i) { if (zvuky[i] == null) return; if (zvuky[i].Repro != null) UnityEngine.Object.Destroy(zvuky[i].Repro.gameObject); zvuky[i] = null; }
         /// Prenesie nášho hráča k inému.
         public void Ist(int hrac) { var p = Kde(hrac); if (p == null) return; h.KHracovi(p.Value); h.DoHry(); }
-        public void Chcem(int auto, int co) => hra?.Chcem(auto, co);
+        public void Chcem(int auto, int co) => hra?.Chcem(auto, co); public void Ziadaj(Ukon u, int id, double3 p, double cislo) => hra?.Ziadaj(u, id, p, cislo); public Clovek Clovek(int hrac) => hra != null && hra.Ludia.TryGetValue(hrac, out var c) && c.Je ? c : null;
 
         /// Pred krokom fyziky.
         public void Krok(float dt)
@@ -58,7 +58,7 @@ namespace Dolina
             { bool vidno = h.Sedim != null && !(h.Sledovacia.Vnutri && !h.VMenu); if (vidno) Posad(Postava(-1), h.Sedim, h.Miesto); else if (postavy.TryGetValue(-1, out var ja)) ja.Ukaz(false); } // vlastná postava za volantom v pohľade zvonka
             if (hra == null) return; var mena = new List<(string, Color, Vector3)>(); foreach (var o in hra.Siet.Hraci.Values)
             {
-                if (!hra.Ludia.TryGetValue(o.Miesto, out var c) || Kde(o.Miesto) is not { } kde) continue; var k = Postava(o.Miesto); var s = Sedi(o.Miesto, out int miesto); var nad = Prevod.P(kde); if (s != null) { Posad(k, s, miesto); nad += Vector3.up * ((float)s.Vodic.Auto.Obrys.Y1 + .7f + miesto * .5f); } else { k.Ukaz(Vector3.Distance(h.Kamera.transform.position, nad) < 300); k.Stoj(c.P, c.Yaw, c.Sklon, c.Ide, c.Prejdene, c.Pistol >= 0 && c.Tankuje < 0); nad += Vector3.up * 2.05f; }
+                if (!hra.Ludia.TryGetValue(o.Miesto, out var c) || Kde(o.Miesto) is not { } kde) continue; var k = Postava(o.Miesto); var s = Sedi(o.Miesto, out int miesto); var nad = Prevod.P(kde); if (s != null) { Posad(k, s, miesto); nad += Vector3.up * ((float)s.Vodic.Auto.Obrys.Y1 + .7f + miesto * .5f); } else { k.Ukaz(Vector3.Distance(h.Kamera.transform.position, nad) < 300); k.Stoj(c.P, c.Yaw, c.Sklon, c.Ide, c.Prejdene, c.Pistol >= 0 && c.Tankuje < 0, h.Park.Tovary.VRuke(o.Miesto) != null); nad += Vector3.up * 2.05f; }
                 if (s == null || s != h.Sedim) mena.Add((o.Meno, Farby[o.Miesto], nad));
             }
             h.Ovladanie.Mena(h.VMenu ? null : mena); if (h.Zvuk == null) return; foreach (var s in h.Park.Stroje)

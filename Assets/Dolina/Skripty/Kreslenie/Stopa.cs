@@ -24,6 +24,12 @@ namespace Dolina.Kreslenie
             double chudo = Math.Max(0, zataz - plniaci); plniaci += (zataz - plniaci) * Math.Min(1, dt / (m.Turbo * 1.3)); double cierny = V.Clamp(chudo * 1.25 + V.Clamp((zataz - .55) / .45, 0, 1) * (.34 - .16 * Math.Min(1, ot)), 0, 1);
             for (dymi += dt; dymi >= Vydych; dymi -= Vydych) Kudol(rp, rq, rych, cierny, .7 + 3.2 * ot * (.35 + zataz), dymi);
         }
+        double para;
+        /// Z prehriateho motora ide spod kapoty biela para.
+        public void Para(double dt, Vector3 kapota, double teplota)
+        {
+            for (para += dt * (8 + 120 * (teplota - .85)); para >= 1; para--) c.Pridaj(D.Dym, new double3(kapota.x + c.U(-.3, .3), kapota.y, -kapota.z + c.U(-.3, .3)), a.Ram.Rych * .85 + new double3(c.U(-.2, .2), c.U(.7, 1.3), c.U(-.2, .2)), .18, c.U(1.2, 2.2), new Color(.80f, .81f, .82f, .42f));
+        }
         void Kudol(double3 rp, double4 rq, double3 rych, double cierny, double sila, double pred)
         {
             var p = rp + V.Rot(rq, vyfuk) - rych * pred; var s = V.Rot(rq, smer) * (sila * c.U(.8, 1.2)) + rych * .55 + new double3(c.U(-.2, .2), c.U(-.1, .3), c.U(-.2, .2)); float g = Mathf.Lerp(.30f, .016f, Mathf.Clamp01((float)cierny * 2.2f)); double k = Math.Min(1.25, q);

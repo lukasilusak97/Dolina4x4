@@ -21,7 +21,7 @@ namespace Dolina.Siet
     /// Všetko beží z hlavného vlákna v Krok, nič nečaká.
     public class Relacia : IDisposable
     {
-        public const int Verzia = 3, Najviac = 4; public const double Tik = .05, Ticho = 60; const int Pomaly = 24 * 1024; // Ticho: telefón môže byť chvíľu v pozadí
+        public const int Verzia = 4, Najviac = 4; public const double Tik = .05, Ticho = 60; const int Pomaly = 24 * 1024; // Ticho: telefón môže byť chvíľu v pozadí
         public readonly bool Hostitel; public int Ja { get; private set; } = -1; public readonly SortedDictionary<int, Hrac> Hraci = new(); public bool Bezi { get; private set; } = true; public string Preco = ""; public readonly string Meno;
         public Action<Hrac> Prisiel, Odisiel; public Action<Hrac, Sprava, byte[]> Udaje; public Func<Hrac, Sprava, byte[], bool> Smie; public Func<IEnumerable<(Sprava, byte[])>> Novy; public Action Vnutri; public Func<(double x, double z)> Kde;
         readonly Socket pocuva, otazky; readonly int port; readonly List<Spojenie> spoje = new(); readonly byte[] buf = new byte[512]; readonly KolajeSiete kolaje; readonly Kolaje svet; double dalej;
@@ -76,8 +76,8 @@ namespace Dolina.Siet
             if (Hostitel)
             { // číslo odosielateľa určuje spojenie, nie správa
                 var h = Hraci.Values.FirstOrDefault(q => q.Spoj == c); if (h == null) { if (druh == Sprava.Ahoj) Privitaj(c, d); else c.Dispose(); return; }
-                if (druh is not (Sprava.Stav or Sprava.Kolaje or Sprava.Auto or Sprava.Chcem or Sprava.Clovek) || Smie?.Invoke(h, druh, d) == false) return;
-                if (druh != Sprava.Chcem) Vsetkym(druh, h.Miesto, d, c); Spracuj(h, druh, d); return;
+                if (druh is not (Sprava.Stav or Sprava.Kolaje or Sprava.Auto or Sprava.Chcem or Sprava.Clovek or Sprava.Ukon) || Smie?.Invoke(h, druh, d) == false) return;
+                if (druh is not (Sprava.Chcem or Sprava.Ukon)) Vsetkym(druh, h.Miesto, d, c); Spracuj(h, druh, d); return;
             }
             if (druh == Sprava.Plno) { Skonci(d.Length > 0 && d[0] == 1 ? "Hra má inú verziu, stiahnite si obaja najnovšiu." : "Hra je už plná."); return; }
             if (kto >= Najviac) return; if (druh == Sprava.Vitaj) { if (Ja >= 0) return; Ja = kto; svet.Vycisti(); svet.Zmeny.Clear(); svet.Prislo?.Invoke(int.MinValue, 0); Vnutri?.Invoke(); return; }

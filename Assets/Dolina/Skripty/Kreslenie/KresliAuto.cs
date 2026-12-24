@@ -72,6 +72,7 @@ namespace Dolina.Kreslenie
         void Mier(string meno, double3 p, double3 dir, double3 hore) { var x = V.Norm(dir); var z = V.Norm(math.cross(x, hore)); Daj(meno, p, Prevod.Baza(x, math.cross(z, x), z)); }
         static readonly double3 X = new(1, 0, 0), Y = new(0, 1, 0), Z = new(0, 0, 1);
 
+        double kapota; public bool Kapota; // otvorená
         public void Kresli(double dt)
         {
             Spina.Krok(dt, auto); auto.Poloha(auto.Ram, out var rp, out var rq); double3 R(double3 b) => rp + V.Rot(rq, b * K); double3 rx = V.Rot(rq, X), ry = V.Rot(rq, Y); Daj("ram", rp, rq); var rd = v.Riadenie;
@@ -116,7 +117,7 @@ namespace Dolina.Kreslenie
                 }
             }
             var k = obraz.Pohlad; double3 kam = new(k.X, k.Y, k.Z); double d = math.length(kam - rp); Svetla.Kresli(dt, v.Svetla, v.Brzdi, v.Prevodovka.Volba == Volic.R, rp, rq, kam, d < 70 ? obraz.Reflektory : null);
-            Stierace.Krok(dt, v.Stierace, Spina.Pri(1.55 * Math.Max(1, K))); for (int i = 0; i < 3; i++) Otoc("stierac" + i, Prevod.Z(Stierace.Uhol)); Stierace.Nastav(sklo); sklo.SetFloat(VNUTRI, Zdnu ? 1 : 0); if (Hybe && d < 90) stopa.Krok(dt, Otacky, Zataz);
+            Stierace.Krok(dt, v.Stierace, Spina.Pri(1.55 * Math.Max(1, K)), v.Servis[Diel.Ostrekovac] > 0); kapota += ((Kapota ? 1 : 0) - kapota) * Math.Min(1, dt * 6); Otoc("kapota", Prevod.Z(kapota * (D.Nakladiak ? 2.6 : .98))); for (int i = 0; i < 3; i++) Otoc("stierac" + i, Prevod.Z(Stierace.Uhol)); Stierace.Nastav(sklo); sklo.SetFloat(VNUTRI, Zdnu ? 1 : 0); if (Hybe && d < 90 && v.Servis.Teplota > .85) stopa.Para(dt, uzly["kapota"].TransformPoint(new Vector3(D.Nakladiak ? .1f : .8f, 0, 0)), v.Servis.Teplota); if (Hybe && d < 90) stopa.Krok(dt, Otacky, Zataz);
             { var w = model.Uzol("ram").worldToLocalMatrix; for (int i = 0; i < 3; i++) kab[i] = w.GetRow(i); }
             float okraj = Zdnu ? .06f : 0; Vector4 k0 = kabA - new Vector4(okraj, 0, okraj, 0), k1 = kabB + new Vector4(0, 0, okraj, 0), k2 = kabS + new Vector4(0, 0, 0, Zdnu ? 0 : .08f); // zvonka nesmie očistiť rám okna
             foreach (var m in maty) { Spina.Nastav(m, (float)rp.y); m.SetVectorArray(KAB, kab); m.SetVector(KABA, k0); m.SetVector(KABB, k1); m.SetVector(KABS, k2); m.SetVectorArray(ZIARA, Svetla.Sklo); }

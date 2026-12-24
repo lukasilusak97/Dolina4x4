@@ -10,7 +10,7 @@ namespace Dolina.Siet
     /// Všetky vozidlá v doline: starý pickup a starý nákladiak. Počíta tie, ktoré patria tejto hre, vybavuje dotyk, laná medzi nimi a rampu. Nič nekreslí.
     public class Park : IDisposable
     {
-        public const int Pickup = 0, Nakladiak = 1; readonly Krajina svet; public readonly Stroj[] Stroje; public readonly Rampa Rampa; const double Zaspi = 1.5;
+        public const int Pickup = 0, Nakladiak = 1; readonly Krajina svet; public readonly Stroj[] Stroje; public readonly Rampa Rampa; public readonly Tovary Tovary = new(); const double Zaspi = 1.5;
         public Park(Krajina svet, params Zostava[] z) { this.svet = svet; Stroje = z.Select((q, i) => new Stroj(i, q, svet)).ToArray(); Rampa = new Rampa(svet.Stavby); svet.Kolaje.Prislo = (x, y) => { foreach (var s in Stroje) if (x == int.MinValue) s.Vodic.Auto.Zem.Zabudni(); else s.Vodic.Auto.Zem.Zabudni(x + .5, y + .5); }; } // výšky zeme si auto pamätá, po cudzej koľaji ich musí načítať znova
         public void Dispose() { foreach (var s in Stroje) s.Dispose(); }
         /// Kde sa na začiatku stojí pred garážou, v osiach garáže. Autá sú otočené k ceste.
@@ -36,7 +36,7 @@ namespace Dolina.Siet
             }
             foreach (var s in Stroje) if (s.Moje)
             {
-                bool ja = s == riadeny; if (s.Faza == Faza.Volne && (ja || !Spi(s, dt))) { if (ja) s.Pokoj = 0; s.Vodic.Krok(dt, ja ? v : default); } else s.Vodic.Motor.Krok(dt);
+                bool ja = s == riadeny; if (s.Sedi[0] >= 0 || s.Faza == Faza.Prisun) s.Kapota = false; if (s.Faza == Faza.Volne && (ja || !Spi(s, dt))) { if (ja) s.Pokoj = 0; s.Vodic.Krok(dt, ja ? v : default); } else { s.Vodic.Motor.Krok(dt); s.Vodic.Opotrebuj(dt); }
                 Rampa.Krok(dt, s, Array.TrueForAll(Stroje, o => o == s || o.Faza == Faza.Volne && !Rampa.Dnu(o.Stred))); s.Obnov();
             }
         }

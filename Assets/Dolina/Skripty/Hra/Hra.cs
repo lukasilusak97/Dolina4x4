@@ -12,7 +12,7 @@ using UnityEngine.Rendering.Universal;
 namespace Dolina
 {
     /// Spojí svet, vozidlá, hráča, kameru a ovládanie. Celá hra začína tu.
-    /// Ďalšie časti: Hra.Hrac.cs (chôdza, nastupovanie, tankovanie), Hra.Garaz.cs (výmena častí), Hra.Obraz.cs (kreslenie), Hra.Ulozenie.cs.
+    /// Ďalšie časti: Hra.Hrac.cs (chôdza, nastupovanie, tankovanie), Hra.Garaz.cs (výmena častí), Hra.Servis.cs (obchod a servis), Hra.Obraz.cs (kreslenie), Hra.Ulozenie.cs.
     public partial class Hra : MonoBehaviour
     {
         public Krajina Svet; public Park Park; public Vykreslenie Obraz; public Camera Kamera; public readonly Sledovacia Sledovacia = new(); public Ovladanie Ovladanie; public Menu Menu; public bool VMenu => Menu != null && Menu.Zobrazene; public Vstup? Umely; public Pohyb? UmelyPohyb; // Umely: namiesto prstov pri skúške
@@ -33,7 +33,7 @@ namespace Dolina
         public void Zapoj(Camera c)
         {
             Menu = new Menu(c) { Hraj = DoHry, Nova = NovaJazda, Zvuk = PrepniZvuk, Obraz = () => { Obrazok((obrazok + 1) % 3); PlayerPrefs.SetInt("obraz", obrazok); PlayerPrefs.Save(); }, Koniec = Skonci }; Menu.Zobraz(false); Menu.Spolu = Spolu = new Spolu(this);
-            Ovladanie = new Ovladanie(c) { Menu = DoMenu, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Rozhliad = d => Chodec.Otoc(d.x, d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Pohlad = () => Sledovacia.Vnutri = !Sledovacia.Vnutri, Vnutri = () => Sledovacia.Vnutri, Vystup = () => Vystup(), DalsiaCast = DalsiaCast, Odtiahni = NaBenzinku, Navijak = Zahakuj, ZmenaNakladu = () => { Naloz(); Zvuk?.Dosadni(.45); }, NakladOtvoreny = a => { if (a) Sledovacia.NaKorbu(); }, Svet = Kamera }; Ovladanie.Miesta(Svet.Mapa); if (!pamataj) Rozostav();
+            Ovladanie = new Ovladanie(c) { Menu = DoMenu, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Rozhliad = d => Chodec.Otoc(d.x, d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Pohlad = () => Sledovacia.Vnutri = !Sledovacia.Vnutri, Vnutri = () => Sledovacia.Vnutri, Vystup = () => Vystup(), DalsiaCast = DalsiaCast, Odtiahni = NaBenzinku, Poloz = Poloz, Odmena = Svet.Stavby.Odmena, Zarobil = Zarob, Navijak = Zahakuj, ZmenaNakladu = () => { Naloz(); Zvuk?.Dosadni(.45); }, NakladOtvoreny = a => { if (a) Sledovacia.NaKorbu(); }, Svet = Kamera }; Ovladanie.Miesta(Svet.Mapa); if (!pamataj) Rozostav();
         }
         void PrepniZvuk() { Ticho(!Ovladanie.Ticho); PlayerPrefs.SetInt("ticho", Ovladanie.Ticho ? 1 : 0); PlayerPrefs.Save(); }
 
@@ -46,7 +46,7 @@ namespace Dolina
         void Ticho(bool t) { Ovladanie.Ticho = t; if (Zvuk != null) Zvuk.Miesac.Hlasitost = t || VMenu ? 0 : 1; }
 
         // ---- vozidlo ----
-        /// Auto bez nafty odtiahne k voľnému stojanu.
+        /// Auto, ktoré sa samo nepohne, odtiahne k voľnému stojanu; vedľa je obchod.
         void NaBenzinku()
         {
             var b = Svet.Stavby.benzinka; var p = Svet.Stavby.pumpy[0]; double c = Math.Cos(b.ry), s = Math.Sin(b.ry); foreach (double w in new[] { -2.95, 2.95 }) { double x = p.x + s * w, z = p.z + c * w; if (Park.Stroje.Any(d => d != Auto && d.Vidno && Math.Abs(d.Druhy.P.x - x) + Math.Abs(d.Druhy.P.z - z) < 9)) continue; Presun(x, z, b.ry); return; }
@@ -71,7 +71,7 @@ namespace Dolina
         /// Jeden krok sveta: vozidlá, hráč a nafta.
         void Hybaj(float dt, Vstup v, Pohyb p)
         {
-            PrePristroje(); var f = Kde; Svet.Kolaje.Stred(f.x, f.z); Park.Krok(dt, Vediem ? Auto : null, v); Chod(dt, p); PrePristroje(); Garaz(dt);
+            PrePristroje(); var f = Kde; Svet.Kolaje.Stred(f.x, f.z); Park.Krok(dt, Vediem ? Auto : null, v); Chod(dt, p); PrePristroje(); Garaz(dt); Servisuj(dt);
         }
 
         // ---- plynulosť: na pomalšom zariadení klesne rozlíšenie obrazu, nie tlačidiel ----

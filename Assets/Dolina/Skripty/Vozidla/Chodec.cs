@@ -25,6 +25,7 @@ namespace Dolina.Vozidla
             double h = svet.Zem(x, z); foreach (var m in svet.Stavby.mosty) if (m.y < y + 1 && m.Nad(x, z)) h = Math.Max(h, m.y);
             foreach (var p in svet.Stavby.pevne) { double top = p.p[1] + p.h[1]; if (top > h && top <= y + Schod && Math.Abs(p.p[0] - x) + Math.Abs(p.p[2] - z) < 40 && Vnutri(Pevna(p), x, z, 0)) h = top; } return h;
         }
+        public double Podlaha(double x, double z) => Zem(x, z, P.y);
         static Stena Pevna(Stavby.Pevne p) => new() { P = new double3(p.p[0], p.p[1], p.p[2]), Yaw = p.ry, X = p.h[0], Z = p.h[2], Y0 = p.p[1] - p.h[1], Y1 = p.p[1] + p.h[1] };
         static bool Vnutri(in Stena s, double x, double z, double okraj) { double c = Math.Cos(s.Yaw), n = Math.Sin(s.Yaw), dx = x - s.P.x, dz = z - s.P.z; return Math.Abs(c * dx - n * dz) < s.X + okraj && Math.Abs(n * dx + c * dz) < s.Z + okraj; }
         /// Vytlačí kruh z kvádra. Vráti true, keď sa dotýkali.

@@ -21,20 +21,24 @@ namespace Dolina
 
             const float W = 352, B = (W - 32) / 2; naklad = Kus("náklad", plocha, new Vector2(1, .5f), -12, 0, W, 364, Panel, 22); Vector2 lh = new(0, 1);
             for (int i = 0; i < Najviac; i++) { volne[i] = Kus("voľné" + i, naklad, lh, 12, -12, 60, 56, Slaba, 12).GetComponent<Image>(); }
-            for (int i = 0; i < Najviac; i++) { int n = i; var r = Kus("vyložiť" + i, naklad, lh, 12, -12, 60, 56, Biela, 12); tMiesta[i] = new Tlacidlo { R = r, Znak = Ikona(r, "vec_tehly", 40, Tmava), Okraj = 2, Stlac = () => Zmen(k => k.Vyloz(n)) }; tlacidla.Add(tMiesta[i]); }
+            for (int i = 0; i < Najviac; i++) { int n = i; var r = Kus("vyložiť" + i, naklad, lh, 12, -12, 60, 56, Biela, 12); tMiesta[i] = new Tlacidlo { R = r, Znak = Ikona(r, "vec_tehly", 40, Tmava), Okraj = 2, Stlac = () => Vyloz(n) }; tlacidla.Add(tMiesta[i]); }
             vaha = Pis(Novy("váha", naklad, 0, 1, 14, -72, W - 28, 24), "", 16, TextAnchor.MiddleLeft);
             for (int i = 0; i < 4; i++)
             {
                 int n = i; var r = Kus("vec" + i, naklad, lh, 12 + i % 2 * (B + 8), -100 - i / 2 * 94, B, 86, Slaba, 16); var iko = Ikona(r, "vec_tehly", 38, Biela); Kam(iko.rectTransform, 10, -8); nazvy[i] = Pis(Novy("názov", r, 0, 0, 12, 7, B - 20, 20), "", 14, TextAnchor.MiddleLeft); vahy[i] = Pis(Novy("váha", r, 1, 1, -12, -8, 90, 20), "", 15, TextAnchor.MiddleRight);
-                for (int j = 0; j < 3; j++) zaberie[i, j] = Kus("zaberie", r, Vector2.one, -12 - j * 15, -36, 12, 7, Biela, 3.5f).GetComponent<Image>(); tVeci[i] = new Tlacidlo { R = r, Pozadie = r.GetComponent<Image>(), Znak = iko, Okraj = 2, Stlac = () => { var t = Naklad4(n); if (t != null && v.Zostava.Naklad.Zmesti(t)) Zmen(k => k.Pridaj(t)); } }; tlacidla.Add(tVeci[i]);
+                for (int j = 0; j < 3; j++) zaberie[i, j] = Kus("zaberie", r, Vector2.one, -12 - j * 15, -36, 12, 7, Biela, 3.5f).GetComponent<Image>(); tVeci[i] = new Tlacidlo { R = r, Pozadie = r.GetComponent<Image>(), Znak = iko, Okraj = 2, Stlac = () => { var t = Naklad4(n); if (t != null && v.Zostava.Naklad.Zmesti(t)) Zmen(k => k.Pridaj(t, sklad.site)); } }; tlacidla.Add(tVeci[i]);
             }
             Tlacidlo Dole(string meno, string ikona, float x, Color c, Action a) { var r = Kus(meno, naklad, Vector2.zero, x, 12, B, 56, c, 16); var t = new Tlacidlo { R = r, Znak = Ikona(r, ikona, 32, Biela), Okraj = 2, Stlac = a }; tlacidla.Add(t); return t; }
-            Dole("vyložiť všetko", "vylozit", 12, Slaba, () => { if (v.Zostava.Naklad.Veci.Count > 0) Zmen(k => k.Vyloz()); }); Dole("zavrieť", "zavriet", 20 + B, Zvyraz, () => Naklad(false)); naklad.gameObject.SetActive(false);
+            Dole("vyložiť všetko", "vylozit", 12, Slaba, () => { if (v.Zostava.Naklad.Veci.Count > 0) Vyloz(-1); }); Dole("zavrieť", "zavriet", 20 + B, Zvyraz, () => Naklad(false)); naklad.gameObject.SetActive(false);
         }
         static void Kam(RectTransform r, float x, float y) { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1); r.anchoredPosition = new Vector2(x, y); }
         bool Stoji => Math.Abs(v.Auto.Rychlost) < .6;
         TypNakladu Naklad4(int i) => sklad != null && i < sklad.ma.Length ? Vozidla.Naklad.Typ(sklad.ma[i]) : null;
         void Zmen(Action<Naklad> f) { f(v.Zostava.Naklad); ZmenaNakladu?.Invoke(); UkazVeci(); }
+        public Func<string, Stavby.Sklad, int, bool, int> Odmena; public Action<int> Zarobil;
+        int Hodnota(Kus k) => Odmena?.Invoke(k.Odkial, sklad, k.Typ.Miest, v.Zostava.Podvozok.Nakladiak) ?? 0;
+        /// Vyloží kus alebo (i = -1) všetko; za náklad z iného skladu príde odmena.
+        void Vyloz(int i) { var n = v.Zostava.Naklad; int e = 0; for (int k = 0; k < n.Veci.Count; k++) if (i < 0 || i == k) e += Hodnota(n.Veci[k]); Zmen(k => { if (i < 0) k.Vyloz(); else k.Vyloz(i); }); if (e > 0) Zarobil?.Invoke(e); }
         /// Tlačidlo krátko zasvieti načerveno: teraz sa to nedá.
         static void Nejde(Tlacidlo t) => t.Nejde = .45f;
 
@@ -48,8 +52,8 @@ namespace Dolina
         {
             var n = v.Zostava.Naklad; const float W = 352 - 24, G = 6; int m = Math.Max(1, n.Miest), od = 0; float w = (W - G * (m - 1)) / m;
             for (int i = 0; i < Najviac; i++) { volne[i].gameObject.SetActive(i < n.Miest); volne[i].rectTransform.anchoredPosition = new Vector2(12 + i * (w + G), -12); volne[i].rectTransform.sizeDelta = new Vector2(w, 56); }
-            for (int i = 0; i < Najviac; i++) { bool je = i < n.Veci.Count; var t = tMiesta[i]; t.R.gameObject.SetActive(je); if (!je) continue; var typ = n.Veci[i]; t.R.anchoredPosition = new Vector2(12 + od * (w + G), -12); t.R.sizeDelta = new Vector2(typ.Miest * (w + G) - G, 56); ((RawImage)t.Znak).texture = Obr("vec_" + typ.Id); od += typ.Miest; }
-            vaha.text = $"{Tony(n.Kg)}  /  {Tony(v.Zostava.Hmotnost)}";
+            for (int i = 0; i < Najviac; i++) { bool je = i < n.Veci.Count; var t = tMiesta[i]; t.R.gameObject.SetActive(je); if (!je) continue; var typ = n.Veci[i].Typ; t.R.anchoredPosition = new Vector2(12 + od * (w + G), -12); t.R.sizeDelta = new Vector2(typ.Miest * (w + G) - G, 56); ((RawImage)t.Znak).texture = Obr("vec_" + typ.Id); od += typ.Miest; }
+            vaha.text = $"{Tony(n.Kg)}  /  {Tony(v.Zostava.Hmotnost)}"; int e = 0; foreach (var k in n.Veci) e += Hodnota(k); if (e > 0) vaha.text += $"      +{e} €";
             for (int i = 0; i < 4; i++) { var typ = Naklad4(i); tVeci[i].R.gameObject.SetActive(typ != null); if (typ == null) continue; bool ide = n.Zmesti(typ); var c = ide ? Biela : new Color(Biela.r, Biela.g, Biela.b, .3f); ((RawImage)tVeci[i].Znak).texture = Obr("vec_" + typ.Id); tVeci[i].Znak.color = nazvy[i].color = vahy[i].color = c; nazvy[i].text = typ.Nazov; vahy[i].text = Tony(n.Vaha(typ)); for (int j = 0; j < 3; j++) { zaberie[i, j].gameObject.SetActive(j < typ.Miest); zaberie[i, j].color = c; } }
         }
         /// Sklad, v ktorom auto práve stojí, alebo nič.

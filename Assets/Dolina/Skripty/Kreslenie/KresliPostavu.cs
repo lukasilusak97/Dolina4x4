@@ -21,10 +21,10 @@ namespace Dolina.Kreslenie
         void Z(string u, double uhol) => uzly[u].localRotation = Prevod.Z(uhol);
 
         /// p: chodidlá, ide: rýchlosť v m/s, prejdene: metre, z ktorých sa počíta krok
-        public void Stoj(double3 p, double yaw, double sklon, double ide, double prejdene, bool drzi)
+        public void Stoj(double3 p, double yaw, double sklon, double ide, double prejdene, bool drzi, bool nesie = false)
         {
             double k = Math.Min(1, ide / 3.2), f = prejdene * (ide > 4.5 ? 3.1 : 4.1), s = Math.Sin(f), roz = .62 * k; uzly["trup"].localPosition = new Vector3(0, Bok + (float)(Math.Abs(Math.Cos(f)) * .035 * k), 0); Z("trup", -.06 * k); Z("hlava", sklon * .7);
-            Z("nohaL", s * roz); Z("nohaP", -s * roz); Z("lytkoL", -Math.Max(0, Math.Cos(f)) * .95 * k - .04); Z("lytkoP", -Math.Max(0, -Math.Cos(f)) * .95 * k - .04); Z("rukaL", -s * roz * .8 + .05); Z("predL", .15 + .35 * k); if (drzi) { Z("rukaP", .35); Z("predP", 1.05); } else { Z("rukaP", s * roz * .8 + .05); Z("predP", .15 + .35 * k); }
+            Z("nohaL", s * roz); Z("nohaP", -s * roz); Z("lytkoL", -Math.Max(0, Math.Cos(f)) * .95 * k - .04); Z("lytkoP", -Math.Max(0, -Math.Cos(f)) * .95 * k - .04); Z("rukaL", -s * roz * .8 + .05); Z("predL", .15 + .35 * k); if (nesie) { foreach (var q in new[] { "L", "P" }) { Z("ruka" + q, .25); Z("pred" + q, 1.15); } } else if (drzi) { Z("rukaP", .35); Z("predP", 1.05); } else { Z("rukaP", s * roz * .8 + .05); Z("predP", .15 + .35 * k); }
             pistol.SetActive(drzi); model.transform.SetPositionAndRotation(Prevod.P(p), Prevod.Y(yaw));
         }
         /// oko: hlava sediaceho vo svete, q: natočenie auta
