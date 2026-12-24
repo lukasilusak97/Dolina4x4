@@ -11,7 +11,7 @@ namespace Dolina.Siet
     {
         const int Kus = 3 + 2 + Kolaje.Body, Naraz = 120; readonly Kolaje k; readonly Dictionary<int, ushort> verzie = new(); readonly Dictionary<int, double> kedy = new(); readonly sbyte[] d = new sbyte[Kolaje.Body], moje = new sbyte[Kolaje.Body]; readonly List<int> vyber = new();
         public KolajeSiete(Kolaje k) { this.k = k; k.Zmeny = new(); k.Kapacita = 12000; }
-        public void Koniec() { k.Zmeny = null; k.Prislo = null; }
+        public void Koniec() { k.Zmeny = null; }
 
         /// Zmeny, ktoré treba poslať, alebo null. Štvorec čaká, kým cezeň koleso prejde, a ide najviac trikrát za sekundu.
         public byte[] Nove(double cas)

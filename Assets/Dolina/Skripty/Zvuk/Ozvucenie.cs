@@ -13,13 +13,13 @@ namespace Dolina.Zvuk
         internal static void Zdialky(Miesac m, double dlzka, double d) { double r = dlzka * 1.5 + 2; m.Vzdialenost = d < r ? 1 : (float)Math.Pow(r / d, 1.2); m.Dialka = (float)V.Clamp(20000 * (r * 2 / Math.Max(d, r * 2)), 900, 20000); }
         public void Auto(Vodic vodic)
         {
-            Miesac.Vymen(null, 800, null); v = vodic; var z = v.Zostava; var m = nahravky.Motor(z.Motor.Id); pohon = new Pohon(z); okolie = new Okolie(nahravky, Miesac, z); tah = 0; nabeh = -1; predtym = StavMotora.Zhasnuty; dlzka = Dlzka(z); v.Auto.VezmiZvuk(); Miesac.Vymen(m, z.Motor.Volnobeh, okolie.Slucky);
+            Miesac.Vymen(null, 800, null); v = vodic; if (v == null) { pohon = null; return; } var z = v.Zostava; var m = nahravky.Motor(z.Motor.Id); pohon = new Pohon(z); okolie = new Okolie(nahravky, Miesac, z); tah = 0; nabeh = -1; predtym = StavMotora.Zhasnuty; dlzka = Dlzka(z); v.Auto.VezmiZvuk(); Miesac.Vymen(m, z.Motor.Volnobeh, okolie.Slucky);
         }
-        public void Dosadni(double g) => okolie.Dosadni(g);
+        public void Dosadni(double g) { if (v != null) okolie.Dosadni(g); }
         /// d: vzdialenosť kamery od auta; vnutri: v kabíne je zvuk tlmený
         public void Krok(double dt, double d, bool vnutri = false)
         {
-            var a = v.Auto; var f = a.VezmiZvuk(); var m = v.Motor; var typ = v.Zostava.Motor; var p = v.Prevodovka;
+            if (v == null) return; var a = v.Auto; var f = a.VezmiZvuk(); var m = v.Motor; var typ = v.Zostava.Motor; var p = v.Prevodovka;
             if (m.Stav == StavMotora.Zhasnuty) { if (predtym != StavMotora.Zhasnuty) { Miesac.Stis(nabeh); nabeh = -1; if (pohon.Bezi) { pohon.Stop(); Miesac.Zahraj(nahravky.Podla("stop-" + typ.Id), .9f); } } }
             else { if (m.Stav == StavMotora.Startuje && predtym == StavMotora.Zhasnuty) nabeh = Miesac.Zahraj(nahravky.Podla("start-" + typ.Id), .9f, 1, m.T); if (!pohon.Bezi && (m.Stav == StavMotora.Bezi || m.T >= typ.Chyti)) { pohon.Start(); Miesac.Stis(nabeh); nabeh = -1; } } // motor chytil: odtiaľ hrá nahrávka chodu a štartér doznie
             predtym = m.Stav; bool ide = v.Jazdi, cuva = ide && p.Volba == Volic.A && v.Brzdi && a.Rychlost < .3, plyn = ide && (v.Plyn || cuva);

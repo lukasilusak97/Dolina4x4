@@ -13,7 +13,7 @@ namespace Dolina.Kreslenie
         const double Prevod1 = 37.0 / 9, Priebezna = .12; const int Zavitov = 64, Hran = 5; // Prevod1: rozvodovka nápravy, Priebezna: výška hriadeľa cez skriňu
         readonly Vodic v; readonly Auto auto; readonly Podvozok D; readonly double K; readonly Model model; readonly Dictionary<string, Transform> uzly = new(); readonly Dictionary<Transform, Quaternion> pokoj = new(); readonly List<Material> maty = new(); public readonly Spina Spina;
         readonly MeshRenderer[] pneu; readonly MaterialPropertyBlock blok = new(); readonly float[] odtlacok = new float[75]; readonly double[] vnut, stabilUhol; readonly Mesh zavit; readonly MaterialPropertyBlock[] pruziny; RenderParams rpPruz; readonly Material mPruz; readonly Vector4[] pruz = new Vector4[4]; static readonly Vector4[] SkloStaleho = Stale();
-        static readonly int ZEM = Shader.PropertyToID("_Zem"), KP = Shader.PropertyToID("_KolP"), KX = Shader.PropertyToID("_KolX"), KY = Shader.PropertyToID("_KolY"), KZ = Shader.PropertyToID("_KolZ"), PRUZ = Shader.PropertyToID("_Pruz"), ZIARA = Shader.PropertyToID("_Ziara"), VNUTRI = Shader.PropertyToID("_Vnutri"), KAB = Shader.PropertyToID("_Kab"), KABA = Shader.PropertyToID("_KabA"), KABB = Shader.PropertyToID("_KabB"), KABS = Shader.PropertyToID("_KabS");
+        static readonly int ZEM = Shader.PropertyToID("_Zem"), KP = Shader.PropertyToID("_KolP"), KX = Shader.PropertyToID("_KolX"), KY = Shader.PropertyToID("_KolY"), KZ = Shader.PropertyToID("_KolZ"), PRUZ = Shader.PropertyToID("_Pruz"), ZIARA = Shader.PropertyToID("_Ziara"), VNUTRI = Shader.PropertyToID("_Vnutri"), KAB = Shader.PropertyToID("_Kab"), KABA = Shader.PropertyToID("_KabA"), KABB = Shader.PropertyToID("_KabB"), KABS = Shader.PropertyToID("_KabS"), STARY = Shader.PropertyToID("_Stary");
         readonly Vykreslenie obraz; public readonly SvetlaAuta Svetla; public readonly Stierace Stierace; readonly Stopa stopa; readonly Material sklo; public readonly double3 Oko; // Oko: hlava vodiča v súradniciach rámu
         /// Pre dym: podiel najvyšších otáčok a záťaž motora od 0 do 1. Hybe: false, keď hra stojí a kolesá nemajú čo striekať. Zdnu: kamera je v kabíne.
         public double Otacky, Zataz; public bool Hybe = true, Zdnu;
@@ -34,7 +34,7 @@ namespace Dolina.Kreslenie
             obraz = o; var z = o.Zdroje; var rodic = o.Koren;
             v = vodic; auto = v.Auto; D = auto.D; K = D.K; Spina = new Spina(D); model = UnityEngine.Object.Instantiate(z.Model(D.Id), rodic); foreach (var u in model.Uzly) { uzly[u.name] = u; pokoj[u] = u.localRotation; }
             var podla = new Dictionary<string, Material>(); pneu = new MeshRenderer[D.Kolies]; sklo = new Material(z.Sklo); maty.Add(sklo);
-            mat = (typ, obr, vyrez) => { if (typ == "sklo") return sklo; string k = typ == "pneu" ? "pneu" : obr; if (podla.TryGetValue(k, out var m)) return m; podla[k] = m = Telo(z, typ == "pneu" ? "" : obr, vyrez); m.EnableKeyword("_BLATO"); if (typ == "pneu") m.EnableKeyword("_PNEU"); maty.Add(m); return m; };
+            mat = (typ, obr, vyrez) => { if (typ == "sklo") return sklo; string k = typ == "pneu" ? "pneu" : obr; if (podla.TryGetValue(k, out var m)) return m; podla[k] = m = Telo(z, typ == "pneu" ? "" : obr, vyrez); m.EnableKeyword("_BLATO"); m.SetFloat(STARY, typ == "pneu" ? 0 : D.Nakladiak ? 7.3f : 1); if (typ == "pneu") m.EnableKeyword("_PNEU"); maty.Add(m); return m; };
             foreach (var s in model.Siete)
             {
                 s.Kresli.sharedMaterial = mat(s.Typ, s.Obr, s.Priehladne); s.Kresli.shadowCastingMode = s.Drobne || s.Typ == "sklo" ? ShadowCastingMode.Off : ShadowCastingMode.On;
@@ -54,7 +54,8 @@ namespace Dolina.Kreslenie
                 o.AddComponent<MeshFilter>().sharedMesh = s.Tvar; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = mat(s.Typ, s.Obr, s.Priehladne); r.shadowCastingMode = s.Priehladne ? ShadowCastingMode.Off : ShadowCastingMode.On; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
         }
-        static void Znic(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
+        public static void Znic(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
+        public Transform Uzol(string meno) => uzly[meno];
         public void Ukaz(bool a) { if (model.gameObject.activeSelf != a) model.gameObject.SetActive(a); }
         public void Dispose() { Znic(model.gameObject); foreach (var m in maty) Znic(m); Znic(zavit); Svetla.Dispose(); }
         static Mesh Zavit()

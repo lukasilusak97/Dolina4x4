@@ -16,7 +16,7 @@ namespace Dolina
         IEnumerator Start()
         {
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; var h = GetComponent<Hra>(); while (h.Vodic == null) yield return null; g = InputSystem.AddDevice<Gamepad>(); g.MakeCurrent(); yield return new WaitForSeconds(1); const GamepadButton D = GamepadButton.DpadDown, A = GamepadButton.South;
-            yield return Stlac(D); yield return Fot("menu"); yield return Stlac(D, D); yield return Stlac(A); yield return Fot("vozidla"); yield return Stlac(GamepadButton.East); yield return Stlac(D, D, D, D, A, D, D, A); yield return Fot("opis"); yield return Stlac(GamepadButton.East, GamepadButton.Start); yield return Fot("hra"); yield return Stlac(GamepadButton.Select); yield return Fot("garaz"); yield return Stlac(GamepadButton.East, A); yield return Fot("naklad"); Debug.Log($"SKUSKA ovládač hotový, menu {h.VMenu}, náklad {h.Ovladanie.Naklada}, vybrané {h.Ovladanie.Vybrane}"); Application.Quit();
+            yield return Stlac(D); yield return Fot("menu"); yield return Stlac(D, D, A, D, D, A); yield return Fot("opis"); yield return Stlac(GamepadButton.East, GamepadButton.Start); yield return Fot("hra"); h.Nastup(h.Park.Stroje[0]); yield return Fot("auto"); yield return Stlac(GamepadButton.Select); yield return Fot("peso"); Debug.Log($"SKUSKA ovládač hotový, menu {h.VMenu}, vonku {h.Sedim == null}"); Application.Quit();
         }
     }
 }

@@ -1,6 +1,6 @@
 Shader "Dolina/Telo"
 { // auto a stavby: farba a druh povrchu sú vo vrcholoch, blato sa lepí podľa výšky nad zemou
-    Properties { _Obr ("Obrázok", 2D) = "white" {} _Laky ("Povrchy", 2DArray) = "" {} _Farba ("Farba", Color) = (1,1,1,1) [Enum(UnityEngine.Rendering.CullMode)] _Strany ("Strany", Float) = 0 }
+    Properties { _Obr ("Obrázok", 2D) = "white" {} _Laky ("Povrchy", 2DArray) = "" {} _Farba ("Farba", Color) = (1,1,1,1) _Stary ("Starý lak", Float) = 0 [Enum(UnityEngine.Rendering.CullMode)] _Strany ("Strany", Float) = 0 }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" "RenderType" = "Opaque" }
@@ -11,7 +11,7 @@ Shader "Dolina/Telo"
         #include "Spolocne.hlsl"
         TEXTURE2D(_Obr); SAMPLER(sampler_Obr); TEXTURE2D_ARRAY(_Laky); SAMPLER(sampler_Laky);
         CBUFFER_START(UnityPerMaterial)
-        float4 _Obr_ST; half4 _Farba; float _Strany; float4 _BlatoA, _BlatoB, _BlatoP; half4 _Ziara[16]; float4 _Kab[3], _KabA, _KabB, _KabS; // BlatoP: výška vrchu, kolesá, vlhkosť, výška zeme pod autom
+        float4 _Obr_ST; half4 _Farba; float _Strany; float4 _BlatoA, _BlatoB, _BlatoP; half4 _Ziara[16]; float4 _Kab[3], _KabA, _KabB, _KabS; float _Stary; // BlatoP: výška vrchu, kolesá, vlhkosť, výška zeme pod autom
         CBUFFER_END
         float _Zem[75]; float4 _KolP, _KolX, _KolY, _KolZ; float4 _Pruz[4]; // pneumatika: výšky zeme pod behúňom, stred + mierka, smery; pružina: konce a smery koncov, všetko vo webe
 
@@ -71,7 +71,12 @@ Shader "Dolina/Telo"
                 clip(ob.a - .5);
                 #endif
                 #else
-                { half3 a = abs(i.ln); int l = max(0, (int)(i.d.x + .5)); float2 uv = (a.x >= a.y && a.x >= a.z ? i.lp.zy : a.y >= a.z ? i.lp.xz : i.lp.xy) * float2(1., -1.) / DLZKA[l]; half3 t = SAMPLE_TEXTURE2D_ARRAY(_Laky, sampler_Laky, uv, l).rgb; if (i.d.x > -.5) c *= t; }
+                { half3 a = abs(i.ln); int l = max(0, (int)(i.d.x + .5)); float2 uv = (a.x >= a.y && a.x >= a.z ? i.lp.zy : a.y >= a.z ? i.lp.xz : i.lp.xy) * float2(1., -1.) / DLZKA[l]; half3 t = SAMPLE_TEXTURE2D_ARRAY(_Laky, sampler_Laky, uv, l).rgb; if (i.d.x > -.5) c *= t;
+                  if (_Stary > .5 && abs(i.d.x) < .5) // starý lak: vyblednutý, na hranách a dole prehrdzavený
+                  {
+                      float3 q = i.lp + _Stary; float v = Sum(q.xy * 3.1 + q.z * 2.3) * .55 + Sum(q.zy * 5.3 + q.x * 3.7) * .45, d = Sum(q.xy * 31. + q.z * 23.) * .55 + Sum(q.zy * 57. + q.x * 41.) * .45, r = v * .62 + d * .38 + .16 * saturate(1.25 - i.lp.y); half h = smoothstep(.60, .66, r), okraj = smoothstep(.55, .60, r) * (1. - h); half sv = dot(c, half3(.3, .59, .11));
+                      c = lerp(c, lerp(sv.xxx, half3(.30, .28, .25), .35), .30 + .25 * (half)v); c *= .82 + .30 * (half)d; c = lerp(c, half3(.075, .055, .042), okraj * .6); c = lerp(c, lerp(half3(.085, .031, .012), half3(.155, .058, .021), (half)d), h); M *= lerp(.35, .04, h);
+                  } }
                 #endif
                 #if defined(_BLATO)
                 if (i.d.z < .5)

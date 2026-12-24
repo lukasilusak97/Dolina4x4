@@ -10,8 +10,8 @@ namespace Dolina.Vozidla
     public static class Navijak
     {
         const double Dosah = 30; public const double Pretrhne = 48; // m od auta
-        /// Miesto na aute iného hráča, najbližšie v smere, ktorým sa pozerá kamera.
-        public struct Hak { public int Hrac; public double3 Bod; public bool Kon; }
+        /// Miesto na inom aute, najbližšie v smere, ktorým sa pozerá kamera.
+        public struct Hak { public int Stroj; public double3 Bod; public bool Kon; }
         public static bool NajdiAuto(Auto a, System.Collections.Generic.IEnumerable<Hak> haky, double smer, out Hak hak, out bool vpredu)
         {
             a.Poloha(a.Ram, out var p, out var q); double dx = Math.Cos(smer), dz = -Math.Sin(smer), naj = 1e9; hak = default; vpredu = false;

@@ -5,12 +5,13 @@ using Unity.Mathematics;
 
 namespace Dolina.Siet
 {
-    /// Auto iného hráča. Pre kreslenie a zvuk sa tvári ako skutočné, len polohy telies berie zo siete.
+    /// Auto, ktoré počíta iný hráč. Pre kreslenie a zvuk sa tvári ako skutočné, len polohy telies berie zo siete.
     public class Duch
     {
-        public readonly Hrac Hrac; public readonly Vodic Vodic; public readonly Druhy Druhy; public readonly Lano Taha = new(); public Stav Teraz; public bool Vidno; readonly Auto a; readonly Podvozok D; readonly List<Stav> vz = new(); bool ma; double off, osc, hra = double.NaN, naposledy;
-        public Duch(Hrac h, Zostava z, Svet.Krajina svet) { Hrac = h; Vodic = new Vodic(z, svet); a = Vodic.Auto; D = a.D; a.BezFyziky(); a.Naloz(z.Telesa); Druhy = new Druhy { Id = h.Miesto, Kg = z.Hmotnost, Obrys = a.Obrys }; }
-        public double3 Hak(bool vpredu) => a.Ram.Bod(a.Hak(vpredu));
+        public readonly Vodic Vodic; public Stav Teraz; public bool Vidno; readonly Auto a; readonly Podvozok D; readonly List<Stav> vz = new(); bool ma; double off, osc, hra = double.NaN, naposledy;
+        readonly Stav zaciatok;
+        /// zaciatok: kde stojí, kým nepríde prvá správa
+        public Duch(int id, Zostava z, Svet.Krajina svet, Stav zaciatok = null) { Vodic = new Vodic(z, svet); a = Vodic.Auto; D = a.D; a.BezFyziky(); a.Naloz(z.Telesa); this.zaciatok = zaciatok; if (zaciatok != null) Krok(0); }
 
         public void Prijmi(byte[] b, double cas)
         {
@@ -20,12 +21,16 @@ namespace Dolina.Siet
         /// Poloha sa ukazuje s malým oneskorením, aby bolo medzi čím prechádzať; keď údaje meškajú, chvíľu ide ďalej rovnakou rýchlosťou.
         public bool Krok(double cas)
         {
-            Vidno = vz.Count > 0; if (!Vidno) return false; cas *= 1000; double ciel = cas - off - V.Clamp(70 + osc, 85, 380), ub = cas - naposledy; naposledy = cas; if (double.IsNaN(hra) || Math.Abs(ciel - hra) > 700 || vz.Count < 2) hra = ciel; else hra += ub * (1 + V.Clamp((ciel - hra) / 400, -.15, .15)); // čas sa dobieha pomaly, aby auto neposkakovalo
-            while (vz.Count > 2 && vz[1].Cas <= hra) vz.RemoveAt(0); Stav p = vz[0], q = vz.Count > 1 ? vz[1] : p, s = q; double g = (double)q.Cas - p.Cas, w = g > 0 ? V.Clamp((hra - p.Cas) / g, 0, g < 300 ? 1 + 220 / g : 1) : 0; if (w < .5) s = p; Teraz = s; var f = a.Ram; double M(double x, double y) => x + (y - x) * w;
-            f.P = p.P + (q.P - p.P) * w; f.Rych = g > 0 && w < 1 + 200 / g && hra > p.Cas ? (q.P - p.P) / g * 1000 : 0; f.Q = V.Zmes(p.Q[0], q.Q[0], w); a.Rychlost = math.dot(f.Rych, V.Rot(f.Q, new double3(1, 0, 0)));
+            if (vz.Count == 0 && zaciatok != null) { Ukaz(zaciatok, zaciatok, 0, 0, false); return Vidno = true; } Vidno = vz.Count > 0; if (!Vidno) return false; cas *= 1000; double ciel = cas - off - V.Clamp(70 + osc, 85, 380), ub = cas - naposledy; naposledy = cas; if (double.IsNaN(hra) || Math.Abs(ciel - hra) > 700 || vz.Count < 2) hra = ciel; else hra += ub * (1 + V.Clamp((ciel - hra) / 400, -.15, .15)); // čas sa dobieha pomaly, aby auto neposkakovalo
+            while (vz.Count > 2 && vz[1].Cas <= hra) vz.RemoveAt(0); Stav p = vz[0], q = vz.Count > 1 ? vz[1] : p; double g = (double)q.Cas - p.Cas, w = g > 0 ? V.Clamp((hra - p.Cas) / g, 0, g < 300 ? 1 + 220 / g : 1) : 0; Ukaz(p, q, g, w, g > 0 && w < 1 + 200 / g && hra > p.Cas); return true;
+        }
+        void Ukaz(Stav p, Stav q, double g, double w, bool ide)
+        {
+            var s = w < .5 ? p : q; Teraz = s; var f = a.Ram; double M(double x, double y) => x + (y - x) * w;
+            f.P = p.P + (q.P - p.P) * w; f.Rych = ide ? (q.P - p.P) / g * 1000 : 0; f.Q = V.Zmes(p.Q[0], q.Q[0], w); a.Rychlost = math.dot(f.Rych, V.Rot(f.Q, new double3(1, 0, 0)));
             for (int i = 0; i < D.N; i++) { var o = a.TelOs(i); o.P = f.P + V.Rot(f.Q, p.Osi[i] + (q.Osi[i] - p.Osi[i]) * w); o.Q = V.Zmes(p.Q[1 + i], q.Q[1 + i], w); } for (int i = 0; i < D.Capov; i++) a.TelCap(i).Q = V.Zmes(p.Q[1 + D.N + i], q.Q[1 + D.N + i], w);
             for (int i = 0; i < D.Kolies; i++) { a.Natoc[i] = M(p.Natoc[i], q.Natoc[i]); a.Preklz[i] = s.Preklz[i]; a.Zataz[i] = (s.NaZemi >> i & 1) != 0 ? D.N0 : 0; } a.Kardan = M(p.Kardan, q.Kardan); a.Usad();
-            Vodic.Brzdi = s.Brzdi; Vodic.Svetla = s.Svetla; Vodic.Stierace = s.Stierace; var chce = s.Spiatocka ? Volic.R : Volic.A; if (Vodic.Prevodovka.Volba != chce) Vodic.Prevodovka.Zarad(chce); Vodic.Riadenie.Volant = s.Volant; Druhy.P = f.P; Druhy.Q = f.Q; Druhy.Rych = f.Rych; return true;
+            Vodic.Brzdi = s.Brzdi; Vodic.Svetla = s.Svetla; Vodic.Stierace = s.Stierace; var chce = s.Spiatocka ? Volic.R : Volic.A; if (Vodic.Prevodovka.Volba != chce) Vodic.Prevodovka.Zarad(chce); Vodic.Riadenie.Volant = s.Volant;
         }
     }
 }

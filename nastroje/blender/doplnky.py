@@ -37,7 +37,9 @@ def mat(farba, vrstva=0, svetlo=0, lesk=0, cisty=0, obr=None):
 
 
 class Stavba:
-    """Skladá sieť z kvádrov a valcov vo webových súradniciach."""
+    """Skladá sieť z kvádrov a valcov vo webových súradniciach. T posunie a otočí všetko, čo sa pridá potom."""
+    T = Matrix()
+
     def __init__(s):
         s.bm, s.maty = bmesh.new(), []
         s.uv = s.bm.loops.layers.uv.new('UV')
@@ -48,7 +50,7 @@ class Stavba:
         return s.maty.index(m)
 
     def pridaj(s, body, plochy, m, hladke=False):
-        i, v = s.m(m), [s.bm.verts.new(B(*p)) for p in body]
+        i, v = s.m(m), [s.bm.verts.new(B(*(s.T @ Vector(p)))) for p in body]
         von = []
         for f in plochy:
             q = s.bm.faces.new([v[k] for k in f])
@@ -288,7 +290,7 @@ def benzinka():
         s.kvader(x - .39, x + .39, 1.72, 1.90, z0 - .24, z0 + .24, oranz)
         for q in (-1, 1):
             z = z0 + q * .236
-            s.obraz([(x + q * .30, 1.20, z), (x - q * .30, 1.20, z), (x - q * .30, 1.64, z), (x + q * .30, 1.64, z)], ob, (0, .30, .5, .76))
+            s.obraz([(x - q * .30, 1.20, z), (x + q * .30, 1.20, z), (x + q * .30, 1.64, z), (x - q * .30, 1.64, z)], ob, (0, .30, .5, .76))
             s.kvader(x + q * .39 - .045, x + q * .39 + .045, .95, 1.28, z0 - .11, z0 + .11, tmava, .01)  # držiak s pištoľou a hadica
             s.kvader(x + q * .455 - .02, x + q * .455 + .02, 1.02, 1.24, z0 - .025, z0 + .025, kov, .006)
             h = [Vector((x + q * (.46 + .10 * math.sin(k / 10 * math.pi)), 1.05 - .72 * math.sin(k / 10 * math.pi) + .55 * k / 10, z0 + .02 + .10 * k / 10)) for k in range(11)]
@@ -339,10 +341,10 @@ def benzinka():
     print('DOPLNKY benzínka hotová')
 
 
-co = sys.argv[sys.argv.index('--') + 1]
-if co == 'vozidla':
-    for id, a in AUTA.items():
-        vozidlo(id, a)
-else:
-    benzinka()
-bpy.ops.wm.save_mainfile(compress=True)
+if __name__ == '__main__':
+    if sys.argv[sys.argv.index('--') + 1] == 'vozidla':
+        for id, a in AUTA.items():
+            vozidlo(id, a)
+    else:
+        benzinka()
+    bpy.ops.wm.save_mainfile(compress=True)

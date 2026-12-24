@@ -9,7 +9,7 @@ namespace Dolina.Kreslenie
     /// Nehybné veci: obloha, kopce za okrajom mapy, hladiny, drôty a stavby.
     public static class Okolie
     {
-        public static void Postav(Zdroje z, Krajina svet, Transform r) { Obloha(z, r); Kopce(z, svet, r); Hladiny(z, svet.Mapa, r); Draty(z, svet.Stavby, r); Stavby(z, r); }
+        public static Model Postav(Zdroje z, Krajina svet, Transform r) { Obloha(z, r); Kopce(z, svet, r); Hladiny(z, svet.Mapa, r); Draty(z, svet.Stavby, r); return Stavby(z, r); }
         static Mesh Siet(string meno, List<Vector3> p, List<int> ix, MeshTopology t = MeshTopology.Triangles) { var m = new Mesh { name = meno, indexFormat = IndexFormat.UInt32 }; m.SetVertices(p); m.SetIndices(ix, t, 0); return m; }
 
         static void Obloha(Zdroje z, Transform r)
@@ -46,10 +46,10 @@ namespace Dolina.Kreslenie
             var P = new List<Vector3>(); var I = new List<int>(); var C = new List<Color>(); var N = new List<Vector3>(); for (int i = 0; i < s.draty.Length; i += 3) { I.Add(P.Count); P.Add(Prevod.P(s.draty[i], s.draty[i + 1], s.draty[i + 2])); C.Add(new Color(.006f, .006f, .004f)); N.Add(Vector3.up); }
             var m = Siet("drôty", P, I, MeshTopology.Lines); m.SetColors(C); m.SetNormals(N); m.RecalculateBounds(); Priroda.Stoji("drôty", m, new Material(z.Horizont), r);
         }
-        static void Stavby(Zdroje z, Transform r)
+        static Model Stavby(Zdroje z, Transform r)
         {
             var o = UnityEngine.Object.Instantiate(z.Model("stavby"), r); var maty = new Dictionary<string, Material>();
-            foreach (var s in o.Siete) { if (!maty.TryGetValue(s.Obr, out var m)) maty[s.Obr] = m = KresliAuto.Telo(z, s.Obr, s.Priehladne); s.Kresli.sharedMaterial = m; s.Kresli.shadowCastingMode = s.Priehladne ? ShadowCastingMode.Off : ShadowCastingMode.On; }
+            foreach (var s in o.Siete) { if (!maty.TryGetValue(s.Obr, out var m)) maty[s.Obr] = m = KresliAuto.Telo(z, s.Obr, s.Priehladne); s.Kresli.sharedMaterial = m; s.Kresli.shadowCastingMode = s.Priehladne ? ShadowCastingMode.Off : ShadowCastingMode.On; } return o;
         }
     }
 }

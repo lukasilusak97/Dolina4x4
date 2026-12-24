@@ -8,7 +8,7 @@ namespace Dolina.Vozidla
     /// Obrys auta pre dotyk s iným autom: metre od stredu rámu, W je polovica šírky.
     public struct Obrys { public double X0, X1, Y0, Y1, W; public bool Rovnaky(in Obrys o) => X0 == o.X0 && X1 == o.X1 && Y0 == o.Y0 && Y1 == o.Y1 && W == o.W; }
 
-    /// Auto iného hráča tak, ako ho vidí naša fyzika. Poloha a rýchlosť sú vo svete.
+    /// Iné auto tak, ako ho vidí fyzika tohto auta. Poloha a rýchlosť sú vo svete.
     public class Druhy { public int Id; public double3 P, Rych; public double4 Q = V.Bez; public double Kg; public Obrys Obrys; internal bool Dotyka; internal long Kedy = -1000; internal int Razy; internal double Raz; internal double2 Kam; }
 
     /// Dotyk a laná medzi autami hráčov. Každý počíta len svoje auto, cudzie je poloha zo siete. Preto dotyk rieši pružný nárazník: silu z tej istej hĺbky
@@ -74,6 +74,18 @@ namespace Dolina.Vozidla
         // ---------- auto iného hráča: rovnaké údaje pre kreslenie a zvuk, ale bez fyziky ----------
         public bool Daleko; // zďaleka sa pneumatika nestláča
         public void BezFyziky() { Zem.Ox = Zem.Oz = 0; Medzi = 1; for (int i = 0; i < Telesa.Length; i++) Telesa[i] = new Teleso { P = new double3(0, -50, 0), Q = V.Bez, P0 = new double3(0, -50, 0), Q0 = V.Bez }; for (int i = 0; i < nw; i++) Pod[i] = new PodKolesom(); }
+        // ---------- auto na rampe: hýbe sa ním ako celkom, fyzika zatiaľ stojí ----------
+        double3[] drzP; double4[] drzQ; double[] drzN;
+        public bool Drzane => drzP != null;
+        /// Zapamätá si, ako auto stojí. Potom sa dá premiestniť cez Drz a cez Pust sa vráti presne sem.
+        public void Uchop() { drzP = Array.ConvertAll(Telesa, b => VoSvete(b.P)); drzQ = Array.ConvertAll(Telesa, b => b.Q); drzN = (double[])Natoc.Clone(); }
+        /// p, q: kde má byť rám vo svete; kolesa: o koľko metrov sa odkotúľali
+        public void Drz(double3 p, double4 q, double kolesa = 0)
+        {
+            var o = V.Inv(drzQ[0]); var t = V.Nas(q, o); double uhol = kolesa / RR, h = -uhol / 2; for (int i = 0; i < Telesa.Length; i++) { var b = Telesa[i]; b.P = b.P0 = p + V.Rot(t, drzP[i] - drzP[0]) - new double3(Zem.Ox, 0, Zem.Oz); b.Q = V.Nas(t, drzQ[i]); if (i >= hub0) b.Q = V.Nas(b.Q, new double4(0, 0, Math.Sin(h), Math.Cos(h))); b.Q0 = b.Q; b.C = b.P + V.Rot(b.Q, b.Com); b.Rych = b.W = 0; }
+            for (int i = 0; i < nw; i++) Natoc[i] = Natoc0[i] = drzN[i] + uhol; Kardan0 = Kardan; Rychlost = OtackyMotora = 0; Array.Clear(Preklz, 0, nw);
+        }
+        public void Pust() { if (drzP == null) return; Array.Copy(drzN, Natoc, nw); drzP = null; drzQ = null; Citaj(); Zapamataj(); Skutocne(); }
         /// Koleso a čap sedia na svojej náprave, preto po sieti chodí len ich natočenie.
         public void Usad()
         {

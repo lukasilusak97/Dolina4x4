@@ -1,27 +1,35 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Dolina.Siet;
+using Dolina.Vozidla;
+using Unity.Mathematics;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using Faza = Dolina.Siet.Faza;
 using GB = UnityEngine.InputSystem.LowLevel.GamepadButton;
+using TP = UnityEngine.InputSystem.TouchPhase;
 
 namespace Dolina.Editor
 {
     /// Spustí naozajstnú hru a hrá ju umelými prstami: pwsh nastroje/unity.ps1 Dolina.Editor.Hranie.Spusti -Grafika -Bez -Okno
     public static class Hranie
     {
-        const string Kluc = "dolina-hranie"; static Touchscreen displej; static Hra hra; static int snimka, chyb, posledna; static float yaw0; static double x0, z0, lano0, x1, bok0; static float cas; static readonly Dictionary<int, Vector2> dole = new();
+        const string Kluc = "dolina-hranie"; static Touchscreen displej; static Hra hra; static int chyb, posledna, cakaj, koniec = -1; static readonly Dictionary<int, Vector2> dole = new(); static IEnumerator<int> beh; static Gamepad ovladac; static bool uvolni;
         public static void Spusti() { EditorUtility.audioMasterMute = true; PlayerPrefs.DeleteAll(); SessionState.SetBool(Kluc, true); EditorSceneManager.OpenScene("Assets/Dolina/Hra.unity"); EditorApplication.EnterPlaymode(); }
         [InitializeOnLoadMethod] static void Pripoj() { if (!SessionState.GetBool(Kluc, false)) return; Application.logMessageReceived += (s, z, t) => { if (t is LogType.Exception or LogType.Error) { chyb++; Debug.Log("SKUSKA chyba: " + s + " " + z); } }; EditorApplication.update += Krok; }
-        static void Prst(int id, string meno, Vector2 posun, UnityEngine.InputSystem.TouchPhase f)
+        static RectTransform Najdi(string meno) => Array.Find(UnityEngine.Object.FindObjectsByType<RectTransform>(), q => q.name == meno);
+        static void Prst(int id, string meno, Vector2 posun, TP f)
         {
-            Vector2 p; if (f == UnityEngine.InputSystem.TouchPhase.Began) { var r = Array.Find(UnityEngine.Object.FindObjectsByType<RectTransform>(), q => q.name == meno); if (!r) { chyb++; Debug.Log("SKUSKA chýba " + meno); return; } p = r.TransformPoint(r.rect.center); dole[id] = p; } else p = dole[id] + posun;
+            Vector2 p; if (f == TP.Began) { var r = Najdi(meno); if (!r) { chyb++; Debug.Log("SKUSKA chýba " + meno); return; } p = r.TransformPoint(r.rect.center); dole[id] = p; } else if (!dole.TryGetValue(id, out p)) return; else p += posun;
             InputSystem.QueueStateEvent(displej, new TouchState { touchId = id, position = p, phase = f });
         }
-        static void Tuk(string meno) { Prst(9, meno, default, UnityEngine.InputSystem.TouchPhase.Began); koniec = snimka + 3; } static int koniec = -1;
-        static Gamepad ovladac; static bool uvolni; static void Pad(GamepadState s) => InputSystem.QueueStateEvent(ovladac, s);
+        static void Dole(int id, string meno) => Prst(id, meno, default, TP.Began); static void Tahaj(int id, float x, float y) => Prst(id, null, new Vector2(x, y), TP.Moved); static void Pusti(int id) => Prst(id, null, default, TP.Ended);
+        static void Tuk(string meno) { Dole(9, meno); koniec = 3; }
+        static void Pad(GamepadState s) => InputSystem.QueueStateEvent(ovladac, s);
         /// Krátko stlačí tlačidlo ovládača.
         static void Stlac(GB b) { Pad(new GamepadState().WithButton(b)); uvolni = true; }
         static void Over(string co, bool ok) { if (!ok) chyb++; Debug.Log($"SKUSKA {(ok ? "ok" : "ZLE")}: {co}"); }
@@ -29,74 +37,63 @@ namespace Dolina.Editor
         static void Krok()
         {
             if (!EditorApplication.isPlaying) return; EditorApplication.QueuePlayerLoopUpdate(); if (Time.frameCount < 5 || Time.frameCount == posledna) return; posledna = Time.frameCount; // počítajú sa snímky hry, nie kroky editora
-            if (!hra) { hra = UnityEngine.Object.FindAnyObjectByType<Hra>(); if (hra?.Vodic == null) return;  displej = InputSystem.AddDevice<Touchscreen>();
-                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; Time.captureDeltaTime = 1 / 60f; Debug.Log($"SKUSKA hra beží, obraz {Screen.width} x {Screen.height}"); }
-            if (snimka is 0 or 2 or 8) Odfot("hra" + snimka); int s = snimka++; var v = hra.Vodic; const UnityEngine.InputSystem.TouchPhase B = UnityEngine.InputSystem.TouchPhase.Began, M = UnityEngine.InputSystem.TouchPhase.Moved, E = UnityEngine.InputSystem.TouchPhase.Ended; if (s == koniec) Prst(9, null, default, E); double yaw = Sledovacia.Yaw(v.Auto);
-            if (uvolni) { uvolni = false; Pad(default); }
-            switch (s)
-            {
-                case 3: Over("hra začína v menu a zvuk mlčí", hra.VMenu && hra.Zvuk.Miesac.Hlasitost == 0); Tuk("menu hrať"); break;
-                case 10: Over("z menu do hry", !hra.VMenu && hra.Ovladanie.Zobrazene); v.Auto.Poloha(v.Auto.Ram, out var p, out _); x0 = p.x; z0 = p.z; Prst(1, "plyn", default, B); cas = Time.realtimeSinceStartup; break;
-                case 250: Over($"plyn naštartoval a rozbehol auto, {v.Auto.Rychlost * 3.6:0} km/h", v.Jazdi && v.Auto.Rychlost > 3); yaw0 = (float)yaw; Debug.Log($"SKUSKA snímka trvá {(Time.realtimeSinceStartup - cas) / 240 * 1000:0.0} ms"); Prst(2, "volant", default, B); break;
-                case 252: Prst(2, null, new Vector2(80, 0), M); break;
-                case 330: Over($"zvuk sa mieša, prechodov {hra.Zvuk.Miesac.Prechodov}, otáčky {hra.Zvuk.Otacky:0}", hra.Zvuk.Miesac.Prechodov > 4 && hra.Zvuk.Otacky > 1000); break; case 340: Over($"volant doprava otočil auto o {(yaw0 - yaw) * 57.3:0} stupňov doprava", yaw0 - yaw > .2); Prst(2, null, new Vector2(80, 0), E); Prst(1, null, default, E); Prst(3, "brzda", default, B); break;
-                case 520: Over($"brzda zastavila, potom cúva {v.Auto.Rychlost * 3.6:0.0} km/h", v.Auto.Rychlost < .5); Prst(3, null, default, E); Tuk("L"); break;
-                case 530: Over("stupeň L", v.Prevodovka.Volba == Vozidla.Volic.L); Tuk("L2"); break;
-                case 540: Over("L+", v.Low == 1); Tuk("uzavierka"); break; case 545: Tuk("svetla"); break; case 547: Tuk("majak"); break;
-                case 550: Over("uzávierky", v.Uzavierky); Over("zapnutý len maják", v.Svetla == Vozidla.Svetlo.Majak); Tuk("pohon2_0"); break;
-                case 560: Over("pohon všetkých kolies", v.Vsetky); Tuk("stierace"); break; case 563: Over("stierače", v.Stierace == 1); Tuk("pohlad"); break; case 566: Over("pohľad z kabíny", hra.Sledovacia.Vnutri); Odfot("hranie-kabina"); Tuk("mapa"); break; case 569: Over("mapa", hra.Ovladanie.OtvorenaMapa); Odfot("hranie-mapa"); Tuk("mapa doliny"); break; case 572: Over("mapa zavretá", !hra.Ovladanie.OtvorenaMapa); Tuk("pohlad"); break; case 575: Tuk("nakladiak"); break;
-                case 580: Tuk("8x8"); break;
-                case 640: Over("výmena vozidla na " + v.Zostava.Podvozok.Id, v.Zostava.Podvozok.Id == "8x8"); hra.NoveAuto("8x8", x0, z0, yaw0); Tuk("motor"); break;
-                case 780: Over("motor beží po stlačení", v.Jazdi); Prst(4, "plyn", default, B); break;
-                case 1000: Over($"8x8 ide {v.Auto.Rychlost * 3.6:0} km/h", v.Auto.Rychlost > 2); Prst(4, null, default, E); Odfot("hranie"); break;
-                case 1010: hra.NoveAuto("6x6", x0, z0, yaw0); Tuk("nakladiak"); break;
-                case 1020: Tuk("korba2"); break;
-                case 1030: Over("plošina na 6x6", v.Zostava.KorbaId == "plosina" && v.Zostava.Naklad.Miest == 4); Tuk("nalozit"); break;
-                case 1060: Over("panel s nákladom", hra.Ovladanie.Naklada); Tuk("vec3"); break; case 1070: Tuk("vec0"); break; case 1080: Tuk("vec1"); break;
-                case 1100: Over($"naložený kontajner a diely, sud sa nezmestil, náklad {v.Zostava.Naklad.Kg} kg, fyzika {v.Auto.NakladKg} kg", v.Zostava.Naklad.Veci.Count == 2 && v.Zostava.Naklad.Kg == 6700 && Math.Abs(v.Auto.NakladKg - 7700) < 1); Odfot("hranie-naklad"); Tuk("vyložiť0"); break;
-                case 1110: Over("vyložený kontajner", v.Zostava.Naklad.Veci.Count == 1 && v.Zostava.Naklad.Veci[0].Id == "diely"); Tuk("vec3"); break; case 1120: Tuk("zavrieť"); break;
-                case 1130: Over("panel zavretý", !hra.Ovladanie.Naklada); Prst(5, "plyn", default, B); break;
-                case 1420: Over($"naložený 6x6 ide {v.Auto.Rychlost * 3.6:0} km/h, stojí rovno {v.Auto.Vzpriamene:0.00}", v.Auto.Rychlost > 2 && v.Auto.Vzpriamene > .9); Prst(5, null, default, E); hra.NoveAuto("6x6", x0, z0, yaw0); Over("náklad si vozidlo pamätá", hra.Vodic.Zostava.Naklad.Veci.Count == 2 && hra.Vodic.Zostava.KorbaId == "plosina"); hra.NoveAuto("4x4", x0, z0, yaw0); break;
-                case 1430: for (int i = 0; i < 24; i++) { hra.Sledovacia.Bok = i * Math.PI / 12; if (Vozidla.Navijak.Najdi(v.Auto, hra.Svet.Stromy, hra.Sledovacia.Smer, out var kk)) { Debug.Log($"SKUSKA kotva {kk.Bod}, vpredu {kk.Vpredu}"); break; } } Tuk("navijak"); break;
-                case 1440: Over("lano zachytené", v.Auto.Lano != null); lano0 = v.Auto.DlzkaLana; Prst(6, "navíjať", default, B); break;
-                case 1480: Over("bez motora navijak neťahá", !v.Auto.Lano.Taha && Math.Abs(v.Auto.DlzkaLana - lano0) < .1); Tuk("motor"); break;
-                case 1700: Odfot("hranie-navijak"); break;
-                case 1800: Over($"navijak pritiahol auto o {lano0 - v.Auto.DlzkaLana:0.0} m, ťahá {v.Auto.Lano?.Sila / 9810:0.0} t", v.Auto.Lano != null && lano0 - v.Auto.DlzkaLana > 1.5); Prst(6, null, default, E); Tuk("navijak"); break;
-                case 1810: Over("lano uvoľnené", v.Auto.Lano == null); break;
-                case 1820: v.Auto.Poloha(v.Auto.Ram, out var m0, out _); x0 = m0.x; Tuk("menu"); break;
-                case 1840: v.Auto.Poloha(v.Auto.Ram, out var m1, out _); Over("návrat do menu, auto stojí na mieste", hra.VMenu && Math.Abs(m1.x - x0) < .5 && hra.Zvuk.Miesac.Hlasitost == 0); Tuk("menu vozidlo"); break;
-                case 1850: Tuk("menu 6x6g"); break; case 1870: Tuk("menu korba1"); break;
-                case 1880: Over("v menu vybraté 6x6g s valníkom", v.Zostava.Podvozok.Id == "6x6g" && v.Zostava.KorbaId == "valnik"); Odfot("hranie-menu"); Tuk("menu hotovo"); break;
-                case 1890: Tuk("menu nastavenia"); break; case 1900: Tuk("menu zvuk"); break; case 1905: Over("zvuk vypnutý v nastaveniach", hra.Ovladanie.Ticho); Tuk("menu zvuk"); break; case 1910: Over("zvuk znova zapnutý", !hra.Ovladanie.Ticho); Tuk("menu späť"); break;
-                case 1915: Tuk("menu spolu"); break; case 1918: Over("strana Hrať spolu hľadá hry", hra.Spolu.Hry.Count == 0 && !hra.Spolu.Bezi); Odfot("hranie-spolu"); Tuk("menu spolu späť"); break;
-                case 1922: Tuk("menu nová"); break;
-                case 1940: v.Auto.Poloha(v.Auto.Ram, out var m2, out _); Over("nová jazda začala na odpočívadle", !hra.VMenu && Math.Abs(m2.x + 670.8) < 1 && hra.Zvuk.Miesac.Hlasitost == 1); Prst(7, "plyn", default, B); break;
-                case 2150: Over($"6x6g ide {v.Auto.Rychlost * 3.6:0} km/h", v.Auto.Rychlost > 2); Prst(7, null, default, E); v.Palivo = .01; break;
-                case 2154: Prst(7, "plyn", default, B); break; case 2160: Prst(7, null, default, E); v.Palivo = 0; break;
-                case 2166: Over("bez nafty motor zhasol a nenaštartuje", v.Motor.Stav == Vozidla.StavMotora.Zhasnuty && !v.Nastartuj()); break;
-                // to isté ovládačom
-                case 2170: ovladac = InputSystem.AddDevice<Gamepad>(); hra.NoveAuto("4x4", x0 = -670.8, z0 = 654.4, -.626f); break;
-                case 2175: Pad(new GamepadState { rightTrigger = 1 }); break;
-                case 2400: x1 = v.Auto.Rychlost; Over($"plný plyn ovládačom {x1 * 3.6:0} km/h, tlačidlá na dotyk sú skryté", x1 > 4 && !Array.Exists(UnityEngine.Object.FindObjectsByType<RectTransform>(), q => q.name == "volant")); yaw0 = (float)yaw; Pad(new GamepadState { rightTrigger = .3f, leftStick = new Vector2(1, 0) }); break;
-                case 2560: Over($"páčka otočila auto o {(yaw0 - yaw) * 57.3:0} stupňov doprava, s ľahkým plynom ide {v.Auto.Rychlost * 3.6:0} km/h", yaw0 - yaw > .2 && v.Auto.Rychlost < x1 && v.Auto.Rychlost > .5); Pad(new GamepadState { leftTrigger = 1 }); break;
-                case 2760: Over($"spúšť LT zastavila a cúva {v.Auto.Rychlost * 3.6:0.0} km/h", v.Auto.Rychlost < -.3); bok0 = hra.Sledovacia.Bok; Pad(new GamepadState { rightStick = new Vector2(1, 0) }); break;
-                case 2790: Over($"pravá páčka otočila pohľad o {(bok0 - hra.Sledovacia.Bok) * 57.3:0} stupňov", bok0 - hra.Sledovacia.Bok > .3); Pad(default); break;
-                case 2795: Stlac(GB.LeftShoulder); break; case 2800: Stlac(GB.LeftShoulder); break; case 2805: Over("LB dvakrát zaradí L", v.Prevodovka.Volba == Vozidla.Volic.L); Stlac(GB.DpadRight); break; case 2810: Over("krížik vpravo L+", v.Low == 1); Stlac(GB.DpadDown); break; case 2815: Over("krížik dole uzávierky", v.Uzavierky); Stlac(GB.DpadUp); break; case 2820: Over("krížik hore pohon všetkých", v.Vsetky); Stlac(GB.North); break; case 2825: Over("Y svetlá", v.Svetla == Vozidla.Svetlo.Stretavacie); Stlac(GB.Select); break;
-                case 2830: Over("výber vozidla ovládačom, vybrané " + hra.Ovladanie.Vybrane, hra.Ovladanie.Vybrane == "4x4"); Stlac(GB.DpadRight); break; case 2835: Stlac(GB.South); break;
-                case 2840: Over("vybraté vozidlo " + v.Zostava.Podvozok.Id, v.Zostava.Podvozok.Id == "6x6g" && !hra.Ovladanie.Naklada); Stlac(GB.South); break;
-                case 2845: Over("A v sklade otvorí náklad", hra.Ovladanie.Naklada); Stlac(GB.DpadDown); break; case 2850: Debug.Log("SKUSKA vybrané " + hra.Ovladanie.Vybrane); Stlac(GB.East); break;
-                case 2855: Over("B zavrie náklad", !hra.Ovladanie.Naklada && !hra.VMenu); Stlac(GB.Start); break;
-                case 2860: Over("Start otvorí menu, vybrané " + hra.Menu.Vybrane, hra.VMenu && hra.Menu.Vybrane == "menu hrať"); Stlac(GB.DpadDown); break; case 2865: Stlac(GB.DpadDown); break; case 2870: Stlac(GB.DpadDown); break; case 2875: Stlac(GB.DpadDown); break;
-                case 2880: Over("krížik v menu, vybrané " + hra.Menu.Vybrane, hra.Menu.Vybrane == "menu nastavenia"); Stlac(GB.South); break; case 2885: Stlac(GB.DpadDown); break; case 2890: Stlac(GB.DpadDown); break; case 2895: Stlac(GB.South); break; case 2900: Over("opis ovládača", hra.Menu.Vybrane == "menu ovládač späť"); Stlac(GB.East); break; case 2905: Over("B o stranu späť", hra.Menu.Vybrane == "menu zvuk"); Stlac(GB.East); break; case 2910: Stlac(GB.East); break;
-                case 2915: Over("B na hlavnej strane hru neukončí", hra.VMenu && hra.Menu.Vybrane == "menu hrať"); Stlac(GB.South); break;
-                case 2920: Over("A pokračuje v jazde a nič navyše nestlačí", !hra.VMenu && !hra.Ovladanie.Naklada); Tuk("menu"); break;
-                case 2925: Over("po dotyku sa vrátia tlačidlá", hra.VMenu && !Ovladac.Hra); Tuk("menu hrať"); break;
-                // benzínka: odtiahnutie a tankovanie
-                case 2935: v.Palivo = 0; break; case 3050: Over("stojí bez nafty", v.BezNafty && Math.Abs(v.Auto.Rychlost) < .6); Tuk("odtiahnuť"); break;
-                case 3110: { v.Auto.Poloha(v.Auto.Ram, out var b0, out _); Over($"odtiahnuté k stojanu, stojí rovno {v.Auto.Vzpriamene:0.00}", hra.Svet.Stavby.PriPumpe(b0.x, b0.z) != null && v.Auto.Vzpriamene > .97); Odfot("hranie-benzinka"); Tuk("pumpa"); break; }
-                case 3120: InputSystem.RemoveDevice(ovladac); break; case 3300: Over($"tankuje sa, {v.Palivo:0} l", v.Palivo > 20 && v.Palivo < v.Zostava.Typ.Nadrz); break; case 3700: Over("plná nádrž", v.Palivo == v.Zostava.Typ.Nadrz); Prst(8, "plyn", default, B); break; case 3950: Over($"z benzínky odišiel, {v.Auto.Rychlost * 3.6:0} km/h, nafta {v.Palivo:0.00}", v.Auto.Rychlost > 2 && v.Palivo < v.Zostava.Typ.Nadrz); Prst(8, null, default, E); break;
-                case 3960: Debug.Log($"SKUSKA hranie hotové, chýb {chyb}"); EditorUtility.audioMasterMute = false; SessionState.SetBool(Kluc, false); PlayerPrefs.DeleteAll(); EditorApplication.Exit(chyb == 0 ? 0 : 1); break;
-            }
+            if (!hra) { hra = UnityEngine.Object.FindAnyObjectByType<Hra>(); if (hra?.Vodic == null) { hra = null; return; } displej = InputSystem.AddDevice<Touchscreen>();
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; Time.captureDeltaTime = 1 / 60f; Debug.Log($"SKUSKA hra beží, obraz {Screen.width} x {Screen.height}"); beh = Beh(); }
+            if (koniec >= 0 && koniec-- == 0) Pusti(9); if (uvolni) { uvolni = false; Pad(default); } if (cakaj-- > 0) return;
+            bool dalej; try { dalej = beh.MoveNext(); } catch (Exception e) { chyb++; Debug.Log("SKUSKA chyba skúšky: " + e); dalej = false; } if (dalej) { cakaj = beh.Current; return; }
+            Debug.Log($"SKUSKA hranie hotové, chýb {chyb}"); EditorUtility.audioMasterMute = false; SessionState.SetBool(Kluc, false); PlayerPrefs.DeleteAll(); EditorApplication.Exit(chyb == 0 ? 0 : 1);
+        }
+
+        // ---- pomoc ----
+        static Vodic V => hra.Vodic; static double Kmh => V.Auto.Rychlost * 3.6; static double3 Auto => V.Auto.VoSvete(V.Auto.Ram.P); static double Smer => Sledovacia.Yaw(V.Auto);
+        /// Postaví hráča na miesto a otočí ho k bodu.
+        static void Peso(double x, double z, double3 kam) { hra.Chodec.Postav(x, z, 0, hra.Svet.Zem(x, z) + .4); var k = kam - hra.Chodec.Oko; hra.Chodec.Yaw = Math.Atan2(-k.z, k.x); hra.Chodec.Sklon = Math.Atan2(k.y, math.length(k.xz)); }
+        static void KDveram(Stroj s, int strana = -1) { double x = hra.Kreslene(s).Oko.x; var d = Park.PriDverach(s, strana, x, 1); var c = Park.PriDverach(s, strana, x, 0); Peso(d.x, d.z, c + new double3(0, 1.1 + s.Zdvih, 0)); }
+        static string BodyText => string.Join(",", hra.Body.Select(b => b.Ikona));
+        const double X = -670.8, Z = 654.4, Y = -.626;
+
+        static IEnumerator<int> Beh()
+        {
+            Odfot("hra0"); yield return 3; Over("hra začína v menu a zvuk mlčí", hra.VMenu && hra.Zvuk.Miesac.Hlasitost == 0); Odfot("hranie-menu"); Tuk("menu hrať"); yield return 10;
+            // pešo
+            Over("z menu do hry, hráč stojí pešo", !hra.VMenu && hra.Sedim == null && hra.Ovladanie.Rezim == Rezim.Peso && Najdi("páčka") && !Najdi("plyn")); Over("obe autá stoja pred garážou", hra.Park.Stroje.All(s => math.length(s.Stred - hra.Chodec.P) < 25) && hra.Park.Stroje[0].Vodic.Zostava.Podvozok.Id == "4x4" && hra.Park.Stroje[1].Vodic.Zostava.Podvozok.Id == "6x6"); Odfot("hranie-peso");
+            var p0 = hra.Chodec.P; double y0 = hra.Chodec.Yaw; Dole(1, "páčka"); yield return 2; Tahaj(1, 0, 200); yield return 60; double beh = math.length(hra.Chodec.P - p0); p0 = hra.Chodec.P; Tahaj(1, 0, 40); yield return 60; Over($"páčka: beh {beh:0.0} m za sekundu, chôdza {math.length(hra.Chodec.P - p0):0.0} m", beh > 1.5); Pusti(1); yield return 20; p0 = hra.Chodec.P; yield return 20; Over("po pustení páčky stojí", math.length(hra.Chodec.P - p0) < .01);
+            Dole(2, "mapa"); Pusti(2); yield return 5; if (hra.Ovladanie.OtvorenaMapa) { Tuk("mapa doliny"); yield return 6; } Over("mapa pešo sa otvorí a zavrie", !hra.Ovladanie.OtvorenaMapa);
+            // nastúpenie
+            var pick = hra.Park.Stroje[0]; var nakl = hra.Park.Stroje[1]; KDveram(pick); yield return 6; Over("pri dverách je bod na nastúpenie: " + BodyText, hra.Body.Any(b => b.Ikona == "nastupit")); Tuk("bod nastupit"); yield return 8; Over("nastúpil do pickupu", hra.Sedim == pick && hra.Miesto == 0 && Najdi("plyn") && !Najdi("páčka")); hra.NoveAuto("4x4", X, Z, Y); yield return 20;
+            Dole(1, "plyn"); float cas = Time.realtimeSinceStartup; yield return 240; Over($"plyn naštartoval a rozbehol auto, {Kmh:0} km/h", V.Jazdi && Kmh > 10); double yaw0 = Smer; Debug.Log($"SKUSKA snímka trvá {(Time.realtimeSinceStartup - cas) / 240 * 1000:0.0} ms"); Tuk("vystupit"); yield return 5; Over("z idúceho auta sa nevystupuje", hra.Sedim == pick);
+            Dole(2, "volant"); yield return 2; Tahaj(2, 80, 0); yield return 80; Over($"zvuk sa mieša, prechodov {hra.Zvuk.Miesac.Prechodov}, otáčky {hra.Zvuk.Otacky:0}", hra.Zvuk.Miesac.Prechodov > 4 && hra.Zvuk.Otacky > 1000); Over($"volant doprava otočil auto o {(yaw0 - Smer) * 57.3:0} stupňov doprava", yaw0 - Smer > .2); Pusti(2); Pusti(1); Dole(3, "brzda"); yield return 180; Over($"brzda zastavila, potom cúva {Kmh:0.0} km/h", V.Auto.Rychlost < .5); Pusti(3); Tuk("L"); yield return 10;
+            Over("stupeň L", V.Prevodovka.Volba == Volic.L); Tuk("L2"); yield return 10; Over("L+", V.Low == 1); Tuk("uzavierka"); yield return 6; Tuk("svetla"); yield return 6; Tuk("majak"); yield return 6; Over("uzávierky", V.Uzavierky); Over("zapnutý len maják", V.Svetla == Svetlo.Majak); Tuk("pohon2_0"); yield return 8; Over("pohon všetkých kolies", V.Vsetky); Tuk("stierace"); yield return 6; Over("stierače", V.Stierace == 1); Tuk("pohlad"); yield return 6; Over("pohľad z kabíny", hra.Sledovacia.Vnutri); Odfot("hranie-kabina"); Tuk("mapa"); yield return 6; Over("mapa", hra.Ovladanie.OtvorenaMapa); Odfot("hranie-mapa"); Tuk("mapa doliny"); yield return 6; Over("mapa zavretá", !hra.Ovladanie.OtvorenaMapa); Tuk("pohlad"); yield return 6; Over("výber vozidla ani korby už nie je na obrazovke", !Najdi("nakladiak") && !Najdi("korba1") && !Najdi("pumpa"));
+            Dole(3, "brzda"); yield return 6; Pusti(3); yield return 90; Tuk("vystupit"); yield return 8; Over($"vystúpil, stojí {math.length(hra.Chodec.P - pick.Stred):0.0} m od stredu auta, motor stojí", hra.Sedim == null && math.length(hra.Chodec.P - pick.Stred) < 4 && pick.Vodic.Motor.Stav == StavMotora.Zhasnuty && !V.Jazdi); Odfot("hranie-vystup"); Over("hneď po vystúpení je dosiahnuteľný bod dverí", Najdi("bod nastupit"));
+            // nákladiak
+            hra.NoveAuto("8x8", X, Z, Y); yield return 5; Tuk("motor"); yield return 140; Over("motor beží po stlačení", V.Jazdi); Dole(4, "plyn"); yield return 220; Over($"8x8 ide {Kmh:0} km/h", V.Auto.Rychlost > 2); Pusti(4); Odfot("hranie");
+            hra.NoveAuto("6x6", X, Z, Y, "plosina"); yield return 20; Tuk("nalozit"); yield return 30; Over("panel s nákladom", hra.Ovladanie.Naklada); Tuk("vec3"); yield return 10; Tuk("vec0"); yield return 10; Tuk("vec1"); yield return 20; Over($"naložený kontajner a diely, sud sa nezmestil, náklad {V.Zostava.Naklad.Kg} kg, fyzika {V.Auto.NakladKg} kg", V.Zostava.Naklad.Veci.Count == 2 && V.Zostava.Naklad.Kg == 6700 && Math.Abs(V.Auto.NakladKg - 7700) < 1); Odfot("hranie-naklad"); Tuk("vyložiť0"); yield return 10; Over("vyložený kontajner", V.Zostava.Naklad.Veci.Count == 1 && V.Zostava.Naklad.Veci[0].Id == "diely"); Tuk("vec3"); yield return 10; Tuk("zavrieť"); yield return 10;
+            Over("panel zavretý", !hra.Ovladanie.Naklada); Dole(5, "plyn"); yield return 290; Over($"naložený 6x6 ide {Kmh:0} km/h, stojí rovno {V.Auto.Vzpriamene:0.00}", V.Auto.Rychlost > 2 && V.Auto.Vzpriamene > .9); Pusti(5);
+            // garáž
+            var g = hra.Svet.Stavby.garaz; g.Von(11, .3, out var gx, out var gz); hra.NoveAuto("4x4", gx, gz, g.ry + Math.PI + .05, "zakladna"); pick.Nabite = true; yield return 20; Dole(1, "plyn"); int n = 0; for (; n < 60 && pick.Faza == Faza.Volne; n++) yield return 5; Pusti(1); Over($"garáž prevzala auto po {n * 5 / 60.0:0.0} s", pick.Faza == Faza.Prisun && hra.Sedim == pick); yield return 60; Odfot("hranie-prisun"); yield return 110; Over("auto je na rampe a hráč vystúpil", hra.Sedim == null && pick.Faza is Faza.Zdvih or Faza.Hore); yield return 130; Over($"rampa zdvihla auto o {pick.Zdvih:0.00} m", pick.Faza == Faza.Hore && pick.Zdvih == Rampa.Vyska); g.Dnu(hra.Chodec.P.x, hra.Chodec.P.z, out var hx, out var hz); Over($"hráč stojí vedľa rampy, {hx:0.0} {hz:0.0}", Math.Abs(hz) > 1.3 && Math.Abs(hz) < 5.3 && Math.Abs(hx) < 7.5);
+            g.Von(.6, 4.3, out var qx, out var qz); Peso(qx, qz, pick.Stred + new double3(0, 1.2, 0)); yield return 6; Odfot("hranie-rampa"); Over("body na aute: " + BodyText, new[] { "korba", "motor", "podvozok" }.All(b => hra.Body.Any(q => q.Ikona == b)));
+            Tuk("bod korba"); yield return 6; Over("otvoril sa výber korby", hra.Ovladanie.Vymiena); string kor = pick.Vodic.Zostava.KorbaId; Tuk("vpravo"); yield return 8; Over($"korba {kor} sa zmenila na {pick.Vodic.Zostava.KorbaId}, auto ostalo hore", pick.Vodic.Zostava.KorbaId != kor && pick.Faza == Faza.Hore && pick.Zdvih == Rampa.Vyska); Odfot("hranie-korba"); Tuk("vlavo"); yield return 8; Over("šípka späť vrátila korbu", pick.Vodic.Zostava.KorbaId == kor);
+            Tuk("bod motor"); yield return 6; string mot = pick.Vodic.Zostava.Motor.Id; Tuk("vpravo"); yield return 8; Over($"motor {mot} za {pick.Vodic.Zostava.Motor.Id}", pick.Vodic.Zostava.Motor.Id != mot); Tuk("bod podvozok"); yield return 6; Tuk("vpravo"); yield return 10; Over("podvozok 6x6g, nafta ostala", pick.Vodic.Zostava.Podvozok.Id == "6x6g" && pick.Vodic.Palivo > 5); Odfot("hranie-podvozok"); Tuk("vpravo"); yield return 8; Over("podvozok späť 4x4", pick.Vodic.Zostava.Podvozok.Id == "4x4"); Tuk("bod podvozok"); yield return 6; Over("ťuknutie na ten istý bod výber zavrie", !hra.Ovladanie.Vymiena);
+            KDveram(pick); yield return 6; Over("na zdvihnutom aute je bod dverí: " + BodyText, hra.Body.Any(b => b.Ikona == "nastupit")); Tuk("bod nastupit"); yield return 150; Over($"rampa sa spustila a auto je voľné, {pick.Faza}", hra.Sedim == pick && pick.Faza == Faza.Volne); Dole(3, "brzda"); yield return 330; Pusti(3); g.Dnu(pick.Stred.x, pick.Stred.z, out hx, out hz); Over($"vycúval z garáže, {hx:0.0} {hz:0.0}, {pick.Faza}", hx > 7 && pick.Faza == Faza.Volne);
+            // navijak
+            hra.NoveAuto("4x4", X, Z, Y); yield return 20; for (int i = 0; i < 24; i++) { hra.Sledovacia.Bok = i * Math.PI / 12; if (Navijak.Najdi(V.Auto, hra.Svet.Stromy, hra.Sledovacia.Smer, out var kk)) { Debug.Log($"SKUSKA kotva {kk.Bod}, vpredu {kk.Vpredu}"); break; } } Tuk("navijak"); yield return 10; Over("lano zachytené", V.Auto.Lano != null); double l0 = V.Auto.DlzkaLana; if (V.Auto.Lano != null) { V.Motor.Zhasni(); Dole(6, "navíjať"); yield return 40; Over("bez motora navijak neťahá", !V.Auto.Lano.Taha && Math.Abs(V.Auto.DlzkaLana - l0) < .1); Tuk("motor"); yield return 220; Odfot("hranie-navijak"); yield return 100; Over($"navijak pritiahol auto o {l0 - V.Auto.DlzkaLana:0.0} m, ťahá {V.Auto.Lano?.Sila / 9810:0.0} t", V.Auto.Lano != null && l0 - V.Auto.DlzkaLana > 1.5); Pusti(6); Tuk("navijak"); yield return 10; Over("lano uvoľnené", V.Auto.Lano == null); }
+            // menu
+            double x0 = Auto.x; Tuk("menu"); yield return 20; Over("návrat do menu, auto stojí na mieste", hra.VMenu && Math.Abs(Auto.x - x0) < .5 && hra.Zvuk.Miesac.Hlasitost == 0); Over("v menu už nie je výber vozidla", !Najdi("menu vozidlo")); Tuk("menu nastavenia"); yield return 10; Tuk("menu zvuk"); yield return 6; Over("zvuk vypnutý v nastaveniach", hra.Ovladanie.Ticho); Tuk("menu zvuk"); yield return 6; Over("zvuk znova zapnutý", !hra.Ovladanie.Ticho); Tuk("menu späť"); yield return 6; Tuk("menu spolu"); yield return 4; Over("strana Hrať spolu hľadá hry", hra.Spolu.Hry.Count == 0 && !hra.Spolu.Bezi); Odfot("hranie-spolu"); Tuk("menu spolu späť"); yield return 6;
+            Tuk("menu nová"); yield return 20; g.Dnu(pick.Stred.x, pick.Stred.z, out hx, out hz); Over($"nová hra: pešo, pickup pred garážou {hx:0.0} {hz:0.0}, nafta {pick.Palivo:0.0}", !hra.VMenu && hra.Sedim == null && hx is > 8 and < 24 && hra.Zvuk.Miesac.Hlasitost == 1); pick.Kde(out var ux, out _, out var uz, out _);
+            hra.NoveAuto("4x4", X, Z, Y); yield return 5; V.Palivo = .01; Dole(7, "plyn"); yield return 10; Pusti(7); V.Palivo = 0; yield return 8; Over("bez nafty motor zhasol a nenaštartuje", V.Motor.Stav == StavMotora.Zhasnuty && !V.Nastartuj());
+            // benzínka: odtiahnutie a pištoľ
+            yield return 120; Over("stojí bez nafty", V.BezNafty && Math.Abs(V.Auto.Rychlost) < .6); Tuk("odtiahnuť"); yield return 60; Over($"odtiahnuté k stojanu, stojí rovno {V.Auto.Vzpriamene:0.00}", hra.Svet.Stavby.PriPumpe(Auto.x, Auto.z) != null && V.Auto.Vzpriamene > .97); Tuk("vystupit"); yield return 8; Over("vystúpil na benzínke", hra.Sedim == null); double naf = V.Palivo; yield return 60; Over("bez pištole nafta nepribúda", V.Palivo == naf);
+            var b0 = hra.Svet.Stavby.benzinka; bool nasiel = false; for (int j = 0; j < 4 && !nasiel; j++) for (int i = 0; i < 16 && !nasiel; i++) { var kol = hra.Zaves(j, 1.05); double a = i * Math.PI / 8, x = kol.x + Math.Cos(a) * 1.2, z = kol.z + Math.Sin(a) * 1.2; if (!hra.Chodec.Volne(x, z, b0.y, hra.Park.Steny())) continue; Peso(x, z, kol); yield return 4; nasiel = Najdi("bod pumpa"); } Over("pri stojane je bod na pištoľ: " + BodyText, nasiel);
+            Tuk("bod pumpa"); yield return 8; Over($"pištoľ v ruke, číslo {hra.Ja.Pistol}", hra.Ja.Pistol >= 0); Odfot("hranie-pistol"); var hr = hra.Hrdlo(pick); { bool ok = false; for (int i = 0; i < 24 && !ok; i++) { double a = i * Math.PI / 12, x = hr.x + Math.Cos(a) * 1.3, z = hr.z + Math.Sin(a) * 1.3; if (hra.Chodec.Volne(x, z, b0.y, hra.Park.Steny())) { Peso(x, z, hr); yield return 3; ok = hra.Ja.Pistol >= 0 && Najdi("bod pumpa"); } } Over("pri nádrži je bod: " + BodyText, ok); }
+            Tuk("bod pumpa"); yield return 120; Over($"tankuje sa, {V.Palivo:0.0} l z {V.Zostava.Typ.Nadrz}", hra.Ja.Tankuje == 0 && V.Palivo > 4 && V.Palivo < V.Zostava.Typ.Nadrz); Odfot("hranie-tankuje"); yield return 1250; Over("plná nádrž", V.Palivo == V.Zostava.Typ.Nadrz); Tuk("bod pumpa"); yield return 6; Over("pištoľ je znova v ruke", hra.Ja.Tankuje < 0 && hra.Ja.Pistol >= 0); Peso(hra.Chodec.P.x + 25, hra.Chodec.P.z, Auto); yield return 6; Over("s pištoľou sa ďaleko odísť nedá, vráti sa na stojan", hra.Ja.Pistol < 0);
+            KDveram(pick); yield return 6; Tuk("bod nastupit"); yield return 6; Dole(8, "plyn"); yield return 250; Over($"z benzínky odišiel, {Kmh:0} km/h, nafta {V.Palivo:0.00}", V.Auto.Rychlost > 2 && V.Palivo < V.Zostava.Typ.Nadrz); Pusti(8);
+            // to isté ovládačom
+            ovladac = InputSystem.AddDevice<Gamepad>(); hra.NoveAuto("4x4", X, Z, Y); V.Motor.Zhasni(); V.Svetla = 0; yield return 5; Pad(new GamepadState { rightTrigger = 1 }); yield return 225; double x1 = V.Auto.Rychlost; Over($"plný plyn ovládačom {x1 * 3.6:0} km/h, tlačidlá na dotyk sú skryté", x1 > 4 && !Najdi("volant")); yaw0 = Smer; Pad(new GamepadState { rightTrigger = .3f, leftStick = new Vector2(1, 0) }); yield return 160; Over($"páčka otočila auto o {(yaw0 - Smer) * 57.3:0} stupňov doprava, s ľahkým plynom ide {Kmh:0} km/h", yaw0 - Smer > .2 && V.Auto.Rychlost < x1 && V.Auto.Rychlost > .5); Pad(new GamepadState { leftTrigger = 1 }); yield return 200; Over($"spúšť LT zastavila a cúva {Kmh:0.0} km/h", V.Auto.Rychlost < -.3);
+            double bok0 = hra.Sledovacia.Bok; Pad(new GamepadState { rightStick = new Vector2(1, 0) }); yield return 30; Over($"pravá páčka otočila pohľad o {(bok0 - hra.Sledovacia.Bok) * 57.3:0} stupňov", bok0 - hra.Sledovacia.Bok > .3); Pad(default); yield return 5; Stlac(GB.LeftShoulder); yield return 5; Stlac(GB.LeftShoulder); yield return 5; Over("LB dvakrát zaradí L", V.Prevodovka.Volba == Volic.L); Stlac(GB.DpadRight); yield return 5; Over("krížik vpravo L+", V.Low == 1); Stlac(GB.DpadDown); yield return 5; Over("krížik dole uzávierky", V.Uzavierky); Stlac(GB.DpadUp); yield return 5; Over("krížik hore pohon všetkých", V.Vsetky); Stlac(GB.North); yield return 5; Over("Y svetlá", V.Svetla == Svetlo.Stretavacie);
+            hra.NoveAuto("4x4", X, Z, Y); yield return 30; Stlac(GB.South); yield return 6; Over("A v sklade otvorí náklad", hra.Ovladanie.Naklada); Stlac(GB.DpadDown); yield return 5; Debug.Log("SKUSKA vybrané " + hra.Ovladanie.Vybrane); Stlac(GB.East); yield return 5; Over("B zavrie náklad", !hra.Ovladanie.Naklada && !hra.VMenu); Stlac(GB.Select); yield return 8; Over("View vystúpi", hra.Sedim == null); p0 = hra.Chodec.P; Pad(new GamepadState { leftStick = new Vector2(0, -1) }); yield return 60; Over($"páčka ovládača chodí, {math.length(hra.Chodec.P - p0):0.0} m", math.length(hra.Chodec.P - p0) > 1); Pad(default); yield return 4; KDveram(pick); yield return 6; Stlac(GB.South); yield return 8; Over("A pri dverách nastúpi", hra.Sedim == pick); Stlac(GB.Start); yield return 5;
+            Over("Start otvorí menu, vybrané " + hra.Menu.Vybrane, hra.VMenu && hra.Menu.Vybrane == "menu hrať"); for (int i = 0; i < 3; i++) { Stlac(GB.DpadDown); yield return 5; } Over("krížik v menu, vybrané " + hra.Menu.Vybrane, hra.Menu.Vybrane == "menu nastavenia"); Stlac(GB.South); yield return 5; Stlac(GB.DpadDown); yield return 5; Stlac(GB.DpadDown); yield return 5; Stlac(GB.South); yield return 5; Over("opis ovládača", hra.Menu.Vybrane == "menu ovládač späť"); Odfot("hranie-opis"); Stlac(GB.East); yield return 5; Over("B o stranu späť", hra.Menu.Vybrane == "menu zvuk"); Stlac(GB.East); yield return 5; Stlac(GB.East); yield return 5; Over("B na hlavnej strane hru neukončí", hra.VMenu && hra.Menu.Vybrane == "menu hrať"); Stlac(GB.South); yield return 5; Over("A pokračuje v hre a nič navyše nestlačí", !hra.VMenu && !hra.Ovladanie.Naklada && hra.Sedim == pick); InputSystem.RemoveDevice(ovladac); yield return 5; Tuk("menu"); yield return 8; Over("po dotyku sa vrátia tlačidlá", hra.VMenu && !Ovladac.Hra);
+            // uloženie
+            Over("hra je uložená", PlayerPrefs.HasKey("stroj0_x") && PlayerPrefs.HasKey("stroj1_x") && PlayerPrefs.HasKey("hrac_x"));
         }
     }
 }

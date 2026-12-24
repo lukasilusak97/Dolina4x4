@@ -21,7 +21,7 @@ namespace Dolina.Siet
             w.Write((uint)(cas * 1000)); Bod(a.VoSvete(r.P)); Kv(r.Q); for (int i = 0; i < D.N; i++) { var o = V.Rot(spat, a.TelOs(i).P - r.P) * Pod; I16(o.x); I16(o.y); I16(o.z); Kv(a.TelOs(i).Q); } for (int i = 0; i < D.Capov; i++) Kv(a.TelCap(i).Q);
             for (int i = 0; i < D.Kolies; i++) w.Write((float)a.Natoc[i]); w.Write((float)a.Kardan); int zem = 0; for (int i = 0; i < D.Kolies; i++) { I8(a.Preklz[i] * 10); if (a.Zataz[i] > .07 * D.N0) zem |= 1 << i; }
             U8(zem); I8(v.Riadenie.Volant * 127); U8(d.Otacky * 200); U8(d.Zataz * 255); U8((int)v.Svetla | v.Stierace << 5); U8((v.Brzdi ? 2 : 0) | (v.Prevodovka.Volba == Volic.R ? 4 : 0) | (v.Jazdi ? 8 : 0)); foreach (var b in d.Pasy) U8(b * 255); U8(d.Kolesa * 255); U8(d.Mokro * 255);
-            var l = a.Lano; w.Write(l != null); if (l != null) { w.Write((sbyte)l.Hrac); w.Write(l.Kon); w.Write(l.Vpredu); w.Write((float)l.Dlzka); Bod(l.Kotva); w.Write((float)kotva.Polomer); w.Write((float)kotva.Vyska); }
+            var l = a.Lano; w.Write(l != null); if (l != null) { w.Write((sbyte)l.Stroj); w.Write(l.Kon); w.Write(l.Vpredu); w.Write((float)l.Dlzka); Bod(l.Kotva); w.Write((float)kotva.Polomer); w.Write((float)kotva.Vyska); }
             w.Flush(); return m.ToArray();
         }
         /// Čo príde zo siete, tomu sa neverí: zlá dĺžka alebo číslo mimo mapy znamená null.
@@ -35,8 +35,8 @@ namespace Dolina.Siet
                 for (int i = 0; i < D.N; i++) { double x = r.ReadInt16(), y = r.ReadInt16(), z = r.ReadInt16(); s.Osi[i] = new double3(x, y, z) / Pod; s.Q[1 + i] = Kv(); } for (int i = 0; i < D.Capov; i++) s.Q[1 + D.N + i] = Kv();
                 for (int i = 0; i < D.Kolies; i++) s.Natoc[i] = F(1e7); s.Kardan = F(1e8); for (int i = 0; i < D.Kolies; i++) s.Preklz[i] = r.ReadSByte() / 10.0; s.NaZemi = r.ReadByte(); s.Volant = r.ReadSByte() / 127.0; s.D.Otacky = r.ReadByte() / 200.0; s.D.Zataz = r.ReadByte() / 255.0;
                 int p = r.ReadByte(); s.Svetla = (Svetlo)(p & 31); s.Stierace = Math.Min(2, p >> 5); p = r.ReadByte(); s.Brzdi = (p & 2) != 0; s.Spiatocka = (p & 4) != 0; s.Bezi = (p & 8) != 0; for (int i = 0; i < 8; i++) s.D.Pasy[i] = r.ReadByte() / 255.0; s.D.Kolesa = r.ReadByte() / 255.0; s.D.Mokro = r.ReadByte() / 255.0;
-                if (r.ReadBoolean()) { s.Lano = new Lano { Hrac = r.ReadSByte(), Kon = r.ReadBoolean(), Vpredu = r.ReadBoolean(), Dlzka = V.Clamp(F(1e3), 1, 60), Kotva = Bod() }; s.LanoPolomer = V.Clamp(F(1e3), 0, 5); s.LanoVyska = V.Clamp(F(1e3), 0, 3); }
-                return zle || r.BaseStream.Position != b.Length ? null : s;
+                if (r.ReadBoolean()) { s.Lano = new Lano { Stroj = r.ReadSByte(), Kon = r.ReadBoolean(), Vpredu = r.ReadBoolean(), Dlzka = V.Clamp(F(1e3), 1, 60), Kotva = Bod() }; s.LanoPolomer = V.Clamp(F(1e3), 0, 5); s.LanoVyska = V.Clamp(F(1e3), 0, 3); }
+                if (s.Lano != null && s.Lano.Stroj >= 2) zle = true; return zle || r.BaseStream.Position != b.Length ? null : s;
             }
             catch (IOException) { return null; }
         }

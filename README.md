@@ -12,13 +12,14 @@ Natívna verzia webovej hry Dolina 4x4. Pôvodný webový zdroj je na porovnanie
 | Priečinok | Čo tam je |
 | --- | --- |
 | `Assets/Dolina/Skripty/Svet` | terén, blato a koľaje, voda, mapa, stavby |
-| `Assets/Dolina/Skripty/Vozidla` | fyzika auta, motor, prevodovka, katalóg podvozkov, motorov (`Zostava.cs`), náklad (`Naklad.cs`) a navijak (`Navijak.cs`); korby sú v `Resources/vozidla/*.json` |
-| `Assets/Dolina/Skripty/Siet` | spoločná hra v miestnej sieti bez servera pre 4 hráčov: hľadanie hry cez UDP a spojenie cez TCP na porte 47404 (`Hladanie.cs`, `Relacia.cs`), spoločné koľaje (`KolajeSiete.cs`), autá ostatných (`Duch.cs`, `Spolocna.cs`). Pri zmene správ treba zvýšiť `Relacia.Verzia` |
+| `Assets/Dolina/Skripty/Vozidla` | fyzika auta, motor, prevodovka, katalóg podvozkov, motorov (`Zostava.cs`), náklad (`Naklad.cs`), navijak (`Navijak.cs`) a chôdza hráča (`Chodec.cs`); korby sú v `Resources/vozidla/*.json` |
+| `Assets/Dolina/Skripty/Siet` | spoločná hra v miestnej sieti bez servera pre 4 hráčov: hľadanie hry cez UDP a spojenie cez TCP na porte 47404 (`Hladanie.cs`, `Relacia.cs`), spoločné koľaje (`KolajeSiete.cs`), vozidlá v doline a kto ich počíta (`Park.cs`, `Stroj.cs`), rampa v garáži (`Rampa.cs`), postavy hráčov (`Clovek.cs`), autá ostatných (`Duch.cs`, `Spolocna.cs`). Pri zmene správ treba zvýšiť `Relacia.Verzia` |
 | `Assets/Dolina/Skripty/Kreslenie` | všetko, čo je vidieť |
 | `Assets/Dolina/Skripty/Zvuk` | zvuk podľa motora a okolia; nahrávky sú v `Resources/zvuky`, z webu ich dá `nastroje/prenos/zvuky.mjs` |
-| `Assets/Dolina/Skripty/Hra` | spojenie častí, kamera, dotykové ovládanie |
+| `Assets/Dolina/Skripty/Hra` | spojenie častí: hráč pešo a za volantom (`Hra.Hrac.cs`), výmena častí v garáži (`Hra.Garaz.cs`), uloženie, kamera, ovládanie |
 | `Modely/*.blend` | zdroj modelov: `vozidla.blend` a `svet.blend`, do hry ich dá `nastroje/blender/vyvoz.py` |
 | `nastroje/benzinka.py`, `nastroje/blender/doplnky.py` | jednorazové úpravy, ktoré pridali benzínku do mapy a stierače, majáky, rampy a benzínku do modelov |
+| `nastroje/garaz.py`, `nastroje/blender/chodec.py` | jednorazové úpravy: garáž s rampou v mape a v modeli, hrdlá nádrží, pištole a postava hráča |
 
 ## Skúšky
 

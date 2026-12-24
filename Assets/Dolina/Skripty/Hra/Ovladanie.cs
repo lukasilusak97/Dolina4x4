@@ -11,35 +11,34 @@ namespace Dolina
     public partial class Ovladanie : Obrazovka
     {
         readonly Dictionary<int, string> drzi = new();
-        readonly RectTransform jazda, volant, gombik, plyn, brzda, radenie, posuvnik, redukcia, garaz; readonly Image imPlyn, imBrzda; readonly Text rychlost; readonly Text[] stupne = new Text[5], nizke = new Text[3]; readonly RawImage pohon; readonly Tlacidlo tMotor, tPohon, tUzav, tSvetla, tVratit, tGaraz, tNavijak, tNaklad; readonly Dictionary<string, Tlacidlo> auta = new();
-        float volantX, zatoc, posuv = 4, zoomPred; Vodic v; public bool Ticho; public Action<string> Vymen; public Action Vratit, Menu; public Action<Vector2> Otoc; public Action<float> Priblizenie;
+        readonly RectTransform jazda, riadi, volant, gombik, plyn, brzda, radenie, posuvnik, redukcia; readonly Image imPlyn, imBrzda; readonly Text rychlost; readonly Text[] stupne = new Text[5], nizke = new Text[3]; readonly RawImage pohon; readonly Tlacidlo tMotor, tPohon, tUzav, tSvetla, tVratit, tNavijak, tNaklad;
+        float volantX, zatoc, posuv = 4, zoomPred; Vodic v; public bool Ticho; public Action Vratit, Menu; public Action<Vector2> Otoc; public Action<float> Priblizenie;
 
         public Ovladanie(Camera kamera = null) : base("Ovládanie", kamera)
         {
-            jazda = Cela("jazda", plocha);
+            jazda = Cela("jazda", plocha); riadi = Cela("riadi", jazda);
             rychlost = Pis(Novy("rýchlosť", jazda, 0, 1, 84, -14, 150, 44), "0", 34, TextAnchor.MiddleLeft); Vector2 ld = Vector2.zero, pd = new(1, 0), ph = Vector2.one;
-            volant = Kus("volant", jazda, ld, 18, 18, 210, 80, Panel, 40); Ikona(volant, "volant", 34, new Color(1, 1, 1, .22f)); gombik = Kus("gombík", volant, new Vector2(.5f, .5f), 0, 0, 64, 64, Biela, 32); Ikona(gombik, "volant", 38, Tmava);
-            brzda = Kus("brzda", jazda, pd, -104, 18, 76, 88, Panel, 18); Ikona(brzda, "brzda", 40, Biela); imBrzda = brzda.GetComponent<Image>(); plyn = Kus("plyn", jazda, pd, -18, 18, 76, 88, Panel, 18); Ikona(plyn, "plyn", 40, Biela); imPlyn = plyn.GetComponent<Image>();
-            radenie = Kus("radenie", jazda, new Vector2(.5f, 0), 0, 18, 250, 50, Panel, 25); posuvnik = Kus("posuvník", radenie, new Vector2(0, .5f), 5, 0, 44, 40, Zvyraz, 20);
+            volant = Kus("volant", riadi, ld, 18, 18, 210, 80, Panel, 40); Ikona(volant, "volant", 34, new Color(1, 1, 1, .22f)); gombik = Kus("gombík", volant, new Vector2(.5f, .5f), 0, 0, 64, 64, Biela, 32); Ikona(gombik, "volant", 38, Tmava);
+            brzda = Kus("brzda", riadi, pd, -104, 18, 76, 88, Panel, 18); Ikona(brzda, "brzda", 40, Biela); imBrzda = brzda.GetComponent<Image>(); plyn = Kus("plyn", riadi, pd, -18, 18, 76, 88, Panel, 18); Ikona(plyn, "plyn", 40, Biela); imPlyn = plyn.GetComponent<Image>();
+            radenie = Kus("radenie", riadi, new Vector2(.5f, 0), 0, 18, 250, 50, Panel, 25); posuvnik = Kus("posuvník", radenie, new Vector2(0, .5f), 5, 0, 44, 40, Zvyraz, 20);
             for (int i = 0; i < 5; i++) { var m = (Volic)i; var r = Novy(m.ToString(), radenie, 0, .5f, 3 + i * 49, 0, 48, 50); stupne[i] = Pis(r, m.ToString(), 21, TextAnchor.MiddleCenter); tlacidla.Add(new Tlacidlo { R = r, Okraj = 4, Stlac = () => Zarad(m, 0) }); }
-            redukcia = Kus("redukcia", jazda, new Vector2(.5f, 0), 0, 74, 156, 44, Panel, 22); for (int i = 0; i < 3; i++) { int l = i - 1; var r = Novy("L" + i, redukcia, 0, .5f, 3 + i * 50, 0, 50, 44); nizke[i] = Pis(r, i == 0 ? "L−" : i == 1 ? "L" : "L+", 18, TextAnchor.MiddleCenter); tlacidla.Add(new Tlacidlo { R = r, Okraj = 3, Stlac = () => Zarad(Volic.L, l) }); }
-            int n = 0; Tlacidlo Horne(string ikona, Action a) { var r = Kus(ikona, jazda, ph, -16 - n++ * 60, -14, 52, 52, Panel, 16); var t = new Tlacidlo { R = r, Pozadie = r.GetComponent<Image>(), Znak = Ikona(r, ikona, 30, Biela), Stlac = a, Okraj = 4 }; tlacidla.Add(t); return t; }
+            redukcia = Kus("redukcia", riadi, new Vector2(.5f, 0), 0, 74, 156, 44, Panel, 22); for (int i = 0; i < 3; i++) { int l = i - 1; var r = Novy("L" + i, redukcia, 0, .5f, 3 + i * 50, 0, 50, 44); nizke[i] = Pis(r, i == 0 ? "L−" : i == 1 ? "L" : "L+", 18, TextAnchor.MiddleCenter); tlacidla.Add(new Tlacidlo { R = r, Okraj = 3, Stlac = () => Zarad(Volic.L, l) }); }
+            int n = 0; Tlacidlo Horne(string ikona, Action a, bool kazdy = false) { var r = Kus(ikona, kazdy ? jazda : riadi, ph, -16 - n++ * 60, -14, 52, 52, Panel, 16); var t = new Tlacidlo { R = r, Pozadie = r.GetComponent<Image>(), Znak = Ikona(r, ikona, 30, Biela), Stlac = a, Okraj = 4 }; tlacidla.Add(t); return t; }
+            tVystup = Horne("vystupit", () => Vystup?.Invoke(), true); tMapa = Horne("mapa", () => Mapa(true), true); tPohlad = Horne("pohlad", () => Pohlad?.Invoke(), true);
             tMotor = Horne("motor", () => { if (v.Motor.Stav == StavMotora.Zhasnuty) { if (!v.Nastartuj()) Nejde(tMotor); } else v.Motor.Zhasni(); }); tPohon = Horne("pohon2_0", () => { if (v.Zostava.Typ.Awd == Vybava.Volba) v.Vsetky = !v.Vsetky; }); pohon = (RawImage)tPohon.Znak;
-            tUzav = Horne("uzavierka", () => { if (v.Zostava.Typ.Uzavierky != Vybava.Volba) return; if (!v.Prevodovka.Pomaly) { Zarad(Volic.L, 0); v.Uzavierky = true; } else v.Uzavierky = !v.Uzavierky; }); tSvetla = Horne("svetla", () => Prepni(svetla)); tStierace = Horne("stierace", DalsieStierace); tPohlad = Horne("pohlad", () => Pohlad?.Invoke()); tMapa = Horne("mapa", () => Mapa(true)); tGaraz = Horne("nakladiak", () => Prepni(garaz)); tNavijak = Horne("navijak", () => { if (Navijak != null && !Navijak()) Nejde(tNavijak); }); tNaklad = Horne("nalozit", OtvorNaklad); n--; tTankuj = Horne("pumpa", Tankuj);
+            tUzav = Horne("uzavierka", () => { if (v.Zostava.Typ.Uzavierky != Vybava.Volba) return; if (!v.Prevodovka.Pomaly) { Zarad(Volic.L, 0); v.Uzavierky = true; } else v.Uzavierky = !v.Uzavierky; }); tSvetla = Horne("svetla", () => Prepni(svetla)); tStierace = Horne("stierace", DalsieStierace); tNavijak = Horne("navijak", () => { if (Navijak != null && !Navijak()) Nejde(tNavijak); }); tNaklad = Horne("nalozit", OtvorNaklad);
             { var r = Kus("menu", jazda, new Vector2(0, 1), 16, -14, 52, 52, Panel, 16); tlacidla.Add(new Tlacidlo { R = r, Znak = Ikona(r, "menu", 28, Biela), Stlac = () => Menu?.Invoke(), Okraj = 4 }); }
-            { var r = Kus("vrátiť", jazda, new Vector2(.5f, .5f), 0, 40, 76, 76, Zvyraz, 38); tVratit = new Tlacidlo { R = r, Znak = Ikona(r, "vratit", 42, Biela), Stlac = () => Vratit?.Invoke() }; tlacidla.Add(tVratit); }
-            garaz = Kus("vozidlá", jazda, new Vector2(1, 1), -16, -74, 4 * 96 + 16, 172, Panel, 20); for (int i = 0; i < Katalog.Vozidla.Length; i++) { string id = Katalog.Vozidla[i].Id; var r = Kus(id, garaz, new Vector2(0, 1), 10 + i * 96, -8, 92, 76, Color.clear, 16); var t = new Tlacidlo { R = r, Pozadie = r.GetComponent<Image>(), Znak = Ikona(r, "obrys_" + id, 68, Biela), Okraj = 0, Stlac = () => { Prepni(null); if (v.Zostava.Podvozok.Id != id) Vymen?.Invoke(id); } }; auta[id] = t; tlacidla.Add(t); }
-            PostavNaklad(); PostavPristroje(); garaz.gameObject.SetActive(false); tVratit.R.gameObject.SetActive(false);
+            { var r = Kus("vrátiť", riadi, new Vector2(.5f, .5f), 0, 40, 76, 76, Zvyraz, 38); tVratit = new Tlacidlo { R = r, Znak = Ikona(r, "vratit", 42, Biela), Stlac = () => Vratit?.Invoke() }; tlacidla.Add(tVratit); }
+            PostavNaklad(); PostavPeso(); PostavPristroje(); tVratit.R.gameObject.SetActive(false);
         }
-        public void Otvor(bool a) => garaz.gameObject.SetActive(a);
-        public void Auto(Vodic vodic) { v = vodic; tankuje = false; Naklad(false); UkazKorby(); }
+        public void Auto(Vodic vodic) { v = vodic; Naklad(false); }
         void Zarad(Volic m, int low) { v.Low = m == Volic.L ? low : 0; if (m != v.Prevodovka.Volba) v.Prevodovka.Zarad(m); if (!v.Prevodovka.Pomaly) v.Uzavierky = false; }
 
         // ---- vstup ----
         string Kam(Vector2 p)
         {
             if (mapa.gameObject.activeSelf) { Mapa(false); return "nič"; } if (Tukni(p)) return "tlačidlo";
-            if (V(navijat, p, 5)) return "navijat"; if (V(plyn, p, 5)) return "plyn"; if (V(brzda, p, 5)) return "brzda"; if (V(volant, p, 26)) { volantX = p.x; return "volant"; } if (V(garaz, p, 0) || V(svetla, p, 0) || V(radenie, p, 0) || V(naklad, p, 0)) return "tlačidlo"; Prepni(null); return "kamera";
+            if (V(navijat, p, 5)) return "navijat"; if (V(plyn, p, 5)) return "plyn"; if (V(brzda, p, 5)) return "brzda"; if (V(volant, p, 26)) { volantX = p.x; return "volant"; } if (V(svetla, p, 0) || V(radenie, p, 0) || V(naklad, p, 0)) return "tlačidlo"; Prepni(null); return "kamera";
         }
         public Vstup Citaj(float dt)
         {
@@ -63,7 +62,7 @@ namespace Dolina
             gombik.anchoredPosition = new Vector2(zatoc * 68, 0); gombik.localRotation = Quaternion.Euler(0, 0, -zatoc * 110); imPlyn.color = s.Plyn ? Zvyraz : Panel; imBrzda.color = s.Brzda ? Zvyraz : Panel; rychlost.text = Mathf.RoundToInt((float)Math.Abs(v.Auto.Rychlost) * 3.6f).ToString();
             int q = (int)v.Prevodovka.Volba; posuv = Mathf.Lerp(posuv, q, Mathf.Min(1, dt * 14)); posuvnik.anchoredPosition = new Vector2(5 + posuv * 49, 0); for (int i = 0; i < 5; i++) stupne[i].color = i == q ? Tmava : Biela; bool l = v.Prevodovka.Volba == Volic.L; redukcia.gameObject.SetActive(l); for (int i = 0; i < 3; i++) nizke[i].color = i - 1 == v.Low ? Zvyraz : Biela;
             var st = v.Motor.Stav; Stav(tMotor, st == StavMotora.Zhasnuty || st == StavMotora.Startuje && Mathf.Repeat((float)v.Motor.T * 3, 1) < .5f); string ik = $"pohon{Math.Min(4, v.Zostava.Podvozok.N)}_{(v.HnaneVsetky ? 1 : 0)}"; pohon.texture = Obr(ik); Stav(tPohon, v.HnaneVsetky && v.Zostava.Typ.Awd == Vybava.Volba); bool uz = v.Zostava.Typ.Uzavierky == Vybava.Stale || v.Uzavierky; Stav(tUzav, uz); tUzav.Znak.color = uz || v.Prevodovka.Pomaly ? Biela : new Color(Biela.r, Biela.g, Biela.b, .45f); Stav(tSvetla, v.Svetla != 0);
-            tVratit.R.gameObject.SetActive(v.Prevrateny > 1.5); foreach (var a in auta) Stav(a.Value, a.Key == v.Zostava.Podvozok.Id, Color.clear); UkazNaklad(s, dt); UkazPristroje(dt);
+            tVratit.R.gameObject.SetActive(v.Prevrateny > 1.5); UkazNaklad(s, dt); UkazPristroje(dt);
         }
     }
 }

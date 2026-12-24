@@ -17,7 +17,7 @@ namespace Dolina
         }
         IEnumerator Start()
         {
-            var h = GetComponent<Hra>(); while (h.Vodic == null) yield return null; yield return null; Debug.Log($"SKUSKA zvuk: {AudioSettings.driverCapabilities}, {AudioSettings.outputSampleRate} Hz, zvuk zariadenia {AudioSettings.GetConfiguration().dspBufferSize}"); yield return Meraj(h, "menu", 2, default); h.DoHry(); h.Vodic.Motor.Nastartuj(h.Vodic.Zostava.Motor); yield return Meraj(h, "štart", 3, default); yield return Meraj(h, "voľnobeh", 3, default); yield return Meraj(h, "plyn", 4, new Vstup { Plyn = true }); h.DoMenu(); yield return new WaitForSeconds(1); yield return Meraj(h, "späť v menu", 2, default); h.DoHry(); yield return Meraj(h, "znova v hre", 2, default); Application.Quit();
+            var h = GetComponent<Hra>(); while (h.Vodic == null) yield return null; yield return null; Debug.Log($"SKUSKA zvuk: {AudioSettings.driverCapabilities}, {AudioSettings.outputSampleRate} Hz, zvuk zariadenia {AudioSettings.GetConfiguration().dspBufferSize}"); yield return Meraj(h, "menu", 2, default); h.DoHry(); h.Nastup(h.Park.Stroje[0]); yield return null; yield return null; h.Vodic.Motor.Nastartuj(h.Vodic.Zostava.Motor); yield return Meraj(h, "štart", 3, default); yield return Meraj(h, "voľnobeh", 3, default); yield return Meraj(h, "plyn", 4, new Vstup { Plyn = true }); h.DoMenu(); yield return new WaitForSeconds(1); yield return Meraj(h, "späť v menu", 2, default); h.DoHry(); yield return Meraj(h, "znova v hre", 2, default); Application.Quit();
         }
     }
 }

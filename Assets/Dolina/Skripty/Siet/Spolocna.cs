@@ -1,39 +1,78 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using Dolina.Svet;
+using System.Text;
 using Dolina.Vozidla;
+using Dolina.Svet;
 using Unity.Mathematics;
 
 namespace Dolina.Siet
 {
-    /// Spája sieť s jazdou: cudzie autá, dotyk, laná medzi autami a koľaje. Nič nekreslí, preto sa dá skúšať aj bez obrazu.
+    /// Spája sieť s dolinou: kto v ktorom aute sedí, kto ho počíta, kde sú ostatní hráči. Nič nekreslí, preto sa dá skúšať aj bez obrazu.
+    /// O miestach rozhoduje hostiteľ: hráč si miesto vypýta a platí až to, čo hostiteľ rozošle všetkým. Kto si sadne za volant, ten auto odvtedy počíta.
     public class Spolocna : IDisposable
     {
-        public readonly Relacia Siet; public readonly SortedDictionary<int, Duch> Duchovia = new(); public readonly Doplnky Moje = new(); public Kotva Kotva; public Action<Duch> Zanikol; readonly Krajina svet; readonly Func<Vodic> ja; double cas;
-        public Spolocna(Relacia s, Krajina svet, Func<Vodic> ja)
+        public const int Vodic = 0, Spolujazdec = 1, Beriem = 2, Vystupujem = 3; // čo sa dá od hostiteľa žiadať; Beriem: chcem na aute meniť časti
+        public readonly Relacia Siet; public readonly SortedDictionary<int, Clovek> Ludia = new(); readonly Park park; readonly Clovek ja; double cas; public Action Vstupil; readonly string[] poslane = new string[2];
+        public Spolocna(Relacia s, Park park, Clovek ja)
         {
-            Siet = s; this.svet = svet; this.ja = ja; s.Prisiel = Prisiel; s.Odisiel = h => Zrus(h.Miesto); s.Poloha = (h, b) => { if (Duchovia.TryGetValue(h.Miesto, out var d)) d.Prijmi(b, cas); }; s.Kde = () => { var a = ja().Auto; var p = a.VoSvete(a.Ram.P); return (p.x, p.z); };
-            svet.Kolaje.Prislo = (x, z) => { Zabudni(ja().Auto, x, z); foreach (var d in Duchovia.Values) Zabudni(d.Vodic.Auto, x, z); };
+            Siet = s; this.park = park; this.ja = ja; s.Prisiel = h => { if (!Ludia.ContainsKey(h.Miesto)) Ludia[h.Miesto] = new Clovek(); }; s.Odisiel = Odisiel; s.Udaje = Prijmi; s.Smie = Smie; s.Novy = Privitaj; s.Kde = () => (ja.P.x, ja.P.z);
+            if (s.Hostitel) foreach (var a in park.Stroje) a.Vlastnik = 0;
+            s.Vnutri = () => { foreach (var a in park.Stroje) { a.Vlastnik = 0; a.Sedi[0] = a.Sedi[1] = -1; a.Odovzdaj(cas); } Vstupil?.Invoke(); }; // odteraz platia vozidlá hostiteľa
         }
-        /// Výšky zeme si auto pamätá, po cudzej koľaji ich musí načítať znova.
-        static void Zabudni(Auto a, int x, int z) { if (x == int.MinValue) a.Zem.Zabudni(); else a.Zem.Zabudni(x + .5, z + .5); }
-        void Prisiel(Hrac h) { Duchovia.TryGetValue(h.Miesto, out var d); if (d != null && d.Hrac == h && Hrac.Text(d.Vodic.Zostava) == h.Zostava) return; var z = Hrac.Postav(h.Zostava); if (z == null) return; Zrus(h.Miesto); Duchovia[h.Miesto] = new Duch(h, z, svet); }
-        void Zrus(int m) { if (!Duchovia.Remove(m, out var d)) return; var a = ja()?.Auto; if (a?.Lano?.Hrac == m) a.Lano = null; Zanikol?.Invoke(d); }
-        public void Dispose() { Siet.Dispose(); foreach (var m in Duchovia.Keys.ToArray()) Zrus(m); var a = ja()?.Auto; if (a == null) return; a.Druhi.Clear(); a.LanaDruhych.Clear(); }
+        public int Ja => Siet.Ja;
+        /// Po skončení spoločnej hry pokračuje každý sám: autá, ktoré počítali iní, prevezme.
+        public void Dispose() { Siet.Dispose(); Ludia.Clear(); foreach (var a in park.Stroje) { for (int i = 0; i < 2; i++) a.Sedi[i] = a.Sedi[i] >= 0 && a.Sedi[i] == Ja ? 0 : -1; if (a.Sedi[0] < 0 && a.Sedi[1] == 0) { a.Sedi[0] = 0; a.Sedi[1] = -1; } a.Vlastnik = 0; a.Prevezmi(); } }
 
-        /// Pred krokom fyziky: prijme správy a povie autu, kde sú ostatní a kto ho ťahá.
-        public void Krok(double cas)
+        void Odisiel(Hrac h) { Ludia.Remove(h.Miesto); if (!Siet.Hostitel) return; foreach (var a in park.Stroje) { for (int i = 0; i < 2; i++) if (a.Sedi[i] == h.Miesto) a.Sedi[i] = -1; if (a.Vlastnik == h.Miesto) a.Vlastnik = 0; } Rozposli(); }
+        /// Nováčik dostane autá a miesta skôr než čokoľvek iné.
+        IEnumerable<(Sprava, byte[])> Privitaj() { foreach (var a in park.Stroje) yield return (Sprava.Auto, Opis(a)); yield return (Sprava.Miesta, Tabulka()); }
+        static byte[] Opis(Stroj a) { using var m = new MemoryStream(); using var w = new BinaryWriter(m, Encoding.UTF8); w.Write((byte)a.Id); w.Write(Stroj.Text(a.Vodic.Zostava)); w.Write((float)a.Palivo); w.Flush(); return m.ToArray(); }
+        byte[] Tabulka() { var b = new byte[6]; foreach (var a in park.Stroje) { b[a.Id * 3] = (byte)a.Vlastnik; b[a.Id * 3 + 1] = (byte)(a.Sedi[0] + 1); b[a.Id * 3 + 2] = (byte)(a.Sedi[1] + 1); } return b; }
+        void Rozposli() { Siet.Posli(Sprava.Miesta, Tabulka()); Vlastnictvo(); }
+        void Vlastnictvo() { foreach (var a in park.Stroje) if (a.Vlastnik == Ja) a.Prevezmi(); else a.Odovzdaj(cas); }
+
+        /// O aute smie hovoriť len ten, kto ho počíta. Pýta sa hostiteľ, skôr než správu podá ďalej.
+        bool Smie(Hrac h, Sprava s, byte[] d) => s is not (Sprava.Stav or Sprava.Auto) || d.Length > 0 && d[0] < park.Stroje.Length && park.Stroje[d[0]].Vlastnik == h.Miesto;
+        void Prijmi(Hrac h, Sprava druh, byte[] d)
         {
-            this.cas = cas; var v = ja(); var a = v.Auto; Siet.NovaZostava(Hrac.Text(v.Zostava)); Siet.Krok(cas, () => Stav.Zbal(ja(), Moje, cas, Kotva)); v = ja(); a = v.Auto; a.Druhi.Clear(); a.LanaDruhych.Clear(); if (!Siet.Bezi) return;
-            foreach (var d in Duchovia.Values)
+            switch (druh)
             {
-                if (!d.Krok(cas)) continue; a.Druhi.Add(d.Druhy); var l = d.Teraz.Lano; if (l == null || l.Hrac != Siet.Ja) continue; var t = d.Taha; t.At = a.Hak(l.Kon); t.Kotva = d.Hak(l.Vpredu); t.Rych = d.Druhy.Rych; t.Kg = d.Druhy.Kg; t.Dlzka = l.Dlzka; a.LanaDruhych.Add(t);
+                case Sprava.Clovek: if (Ludia.TryGetValue(h.Miesto, out var c)) c.Prijmi(d, cas); break;
+                case Sprava.Stav: { if (d.Length < 8 || d[0] >= park.Stroje.Length) return; var a = park.Stroje[d[0]]; if (a.Moje || a.Vlastnik != h.Miesto) return; float palivo = BitConverter.ToSingle(d, 3); if (palivo >= 0 && palivo < 1000) a.Palivo = palivo; a.Faza = (Faza)Math.Min((byte)Faza.Dole, d[1]); a.Zdvih = Math.Min(d[2] / 200.0, 1); a.Duch.Prijmi(d.AsSpan(7).ToArray(), cas); break; }
+                case Sprava.Auto: Auto(d, h.Miesto); break;
+                case Sprava.Miesta: if (Siet.Hostitel || h.Miesto != 0 || d.Length != 6) return; foreach (var a in park.Stroje) { a.Vlastnik = d[a.Id * 3]; for (int i = 0; i < 2; i++) { int m = d[a.Id * 3 + 1 + i] - 1; a.Sedi[i] = m < Relacia.Najviac ? m : -1; } } Vlastnictvo(); break;
+                case Sprava.Chcem: if (Siet.Hostitel && d.Length == 2 && d[0] < park.Stroje.Length) Vybav(h.Miesto, d[0], d[1]); break;
             }
-            var c = a.Lano; if (c == null || c.Hrac < 0) return; if (!Duchovia.TryGetValue(c.Hrac, out var k) || !k.Vidno) { a.Lano = null; return; } c.Kotva = k.Hak(c.Kon); c.Rych = k.Druhy.Rych; c.Kg = k.Druhy.Kg;
         }
-        public IEnumerable<Navijak.Hak> Haky() { foreach (var d in Duchovia.Values) if (d.Vidno) for (int i = 0; i < 2; i++) yield return new Navijak.Hak { Hrac = d.Hrac.Miesto, Bod = d.Hak(i == 0), Kon = i == 0 }; }
-        public Lano Zahakuj(Navijak.Hak h, bool vpredu) { var a = ja().Auto; var l = a.Zahakuj(h.Bod, vpredu); l.Hrac = h.Hrac; l.Kon = h.Kon; var d = Duchovia[h.Hrac]; l.Kg = d.Druhy.Kg; l.Rych = d.Druhy.Rych; return l; }
+        void Auto(byte[] d, int od)
+        {
+            try { using var r = new BinaryReader(new MemoryStream(d), Encoding.UTF8); int i = r.ReadByte(); if (i >= park.Stroje.Length) return; var a = park.Stroje[i]; if (a.Moje) return; string t = r.ReadString(); float p = r.ReadSingle(); var z = Stroj.Zo(t); if (!a.Hodi(z)) return; if (p >= 0 && p < 1000) a.Palivo = p; if (Stroj.Text(a.Vodic.Zostava) != t) a.Prestavaj(z); }
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException) { }
+        }
+
+        /// Vypýta si miesto, vystúpenie alebo auto na výmenu častí.
+        public void Chcem(int auto, int co) { if (Siet.Hostitel) Vybav(Ja, auto, co); else Siet.Posli(Sprava.Chcem, new[] { (byte)auto, (byte)co }); }
+        void Vybav(int kto, int auto, int co)
+        {
+            var a = park.Stroje[auto]; if (co == Vystupujem) { foreach (var q in park.Stroje) Vstan(q, kto); }
+            else if (co == Beriem) { if (a.Sedi[0] >= 0 && a.Sedi[0] != kto) return; a.Vlastnik = kto; }
+            else if (co is Vodic or Spolujazdec) { if (a.Sedi[co] >= 0) return; foreach (var q in park.Stroje) Vstan(q, kto); a.Sedi[co] = kto; if (co == Vodic) a.Vlastnik = kto; } else return;
+            Rozposli();
+        }
+        static void Vstan(Stroj a, int kto) { for (int i = 0; i < 2; i++) if (a.Sedi[i] == kto) a.Sedi[i] = -1; }
+
+        /// Pred krokom fyziky: odošle, čo počítame my, a posunie, čo počítajú iní.
+        public void Krok(double cas, double dt)
+        {
+            this.cas = cas; if (Ja >= 0) foreach (var a in park.Stroje) { if (!a.Moje) { poslane[a.Id] = null; continue; } string t = Stroj.Text(a.Vodic.Zostava); if (poslane[a.Id] == t) continue; poslane[a.Id] = t; Siet.Posli(Sprava.Auto, Opis(a)); }
+            Siet.Krok(cas, Polohy); if (!Siet.Bezi) return; foreach (var a in park.Stroje) if (!a.Moje) { a.Duch.Krok(cas); a.Obnov(); } foreach (var c in Ludia.Values) c.Krok(dt);
+        }
+        IEnumerable<(Sprava, byte[])> Polohy()
+        {
+            yield return (Sprava.Clovek, ja.Zbal()); foreach (var a in park.Stroje) { if (!a.Moje) continue; var s = Stav.Zbal(a.Vodic, a.Doplnky, cas, a.Kotva); var d = new byte[s.Length + 7]; d[0] = (byte)a.Id; d[1] = (byte)a.Faza; d[2] = (byte)Math.Round(V.Clamp(a.Zdvih, 0, 1) * 200); BitConverter.TryWriteBytes(d.AsSpan(3), (float)a.Palivo); s.CopyTo(d, 7); yield return (Sprava.Stav, d); }
+        }
 
         /// Miesto na ceste blízko bodu, kde okolo nikto nestojí.
         public static bool Volne(Krajina svet, double x, double z, IEnumerable<double3> auta, out double nx, out double nz, out double yaw)

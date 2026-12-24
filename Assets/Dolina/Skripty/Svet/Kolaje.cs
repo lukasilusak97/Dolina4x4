@@ -34,6 +34,7 @@ namespace Dolina.Svet
         /// Koleso vtlačí pôdu a po bokoch ju vyhrnie; dno aj okraje kopírujú tvar pneumatiky.
         public void Odtlac(double x, double z, double dx, double dz, double hlbka, double k, double okraj, double g)
         {
+            if (Math.Max(Math.Abs(x - X), Math.Abs(z - Z)) >= 30) return; // mimo okna by sa zapísalo na zlé miesto
             for (int j = (int)Math.Floor((z - .65 * g) * 8); j <= (z + .65 * g) * 8; j++) for (int i = (int)Math.Floor((x - .65 * g) * 8); i <= (x + .65 * g) * 8; i++)
             {
                 double px = ((i + .5) / 8 - x) / g, pz = ((j + .5) / 8 - z) / g, l = Math.Abs(px * dx + pz * dz), s = Math.Abs(-px * dz + pz * dx); if (l > .40 || s > .62) continue;

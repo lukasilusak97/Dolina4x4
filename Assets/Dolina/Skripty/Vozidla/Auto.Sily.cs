@@ -6,7 +6,7 @@ namespace Dolina.Vozidla
 {
     /// Lano navijaka. Kotva je vo svete, At na ráme.
     /// Hrac: číslo hráča, o ktorého auto je zachytené (Kon: vpredu alebo vzadu), inak -1; Rych a Kg sú rýchlosť a hmotnosť toho auta.
-    public class Lano { public double3 Kotva, At, Rych; public double Dlzka, Sila, Najviac, Napnute, Kg; public bool Taha, Vpredu, Kon; public int Hrac = -1; }
+    public class Lano { public double3 Kotva, At, Rych; public double Dlzka, Sila, Najviac, Napnute, Kg; public bool Taha, Vpredu, Kon; public int Stroj = -1; /* číslo vozidla, o ktoré je zaháknuté */ }
 
     public partial class Auto
     {
@@ -95,7 +95,7 @@ namespace Dolina.Vozidla
         void Navijak()
         {
             foreach (var l0 in LanaDruhych) Kineticke(l0); var c = Lano; if (c == null) return;
-            if (c.Hrac >= 0) { if (c.Taha && c.Sila < c.Najviac * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok); Kineticke(c); if (c.Napnute > Pruznost * 1.3) c.Dlzka += c.Napnute - Pruznost * 1.3; return; }
+            if (c.Stroj >= 0) { if (c.Taha && c.Sila < c.Najviac * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok); Kineticke(c); if (c.Napnute > Pruznost * 1.3) c.Dlzka += c.Napnute - Pruznost * 1.3; return; }
             var a = Ram.Bod(c.At); var d = c.Kotva - VoSvete(a); double l = math.length(d), max = MB * G * 1.4; var u = d / l; double v = -math.dot(Ram.RychBodu(a), u); if (c.Taha && c.Sila < max * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok);
             double e = l - c.Dlzka; c.Sila = e > 0 ? V.Clamp(max * e / (.22 * k) + v * MB * 3, 0, max) : 0; if (e > .3 * k) c.Dlzka = l - .3 * k; if (c.Sila > 0) Ram.Tlac(u * c.Sila, a);
         }

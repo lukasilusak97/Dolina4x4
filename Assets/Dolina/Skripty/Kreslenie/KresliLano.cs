@@ -22,8 +22,10 @@ namespace Dolina.Kreslenie
         public void Dispose() { foreach (var o in new UnityEngine.Object[] { valec, kruh, mLano, mPopruh }) if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
         public void Kresli(Auto a, in Kotva kotva)
         {
-            if (a.Lano == null) return; a.Poloha(a.Ram, out var p, out var q); bool auto = a.Lano.Hrac >= 0; Kresli(p + V.Rot(q, a.Lano.At), auto ? a.Lano.Kotva : kotva.Bod, a.D.K, auto ? 0 : kotva.Polomer, kotva.Vyska);
+            if (a.Lano == null) return; a.Poloha(a.Ram, out var p, out var q); bool auto = a.Lano.Stroj >= 0; Kresli(p + V.Rot(q, a.Lano.At), auto ? a.Lano.Kotva : kotva.Bod, a.D.K, auto ? 0 : kotva.Polomer, kotva.Vyska);
         }
+        /// Rovný kus lana alebo hadice.
+        public void Usecka(double3 odkial, double3 kam, double hrubka, Material m) { Vector3 od = Prevod.P(odkial), k = Prevod.P(kam), d = k - od; float l = d.magnitude, h = (float)hrubka; if (l > 1e-4f && !Vykreslenie.Naprazdno) Graphics.RenderMesh(new RenderParams(m) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On }, valec, 0, Matrix4x4.TRS((od + k) / 2, Quaternion.LookRotation(d), new Vector3(h, h, l * 1.02f))); }
         /// polomer 0: lano je zaháknuté o auto, bez popruhu
         public void Kresli(double3 odkial, double3 kam, double mierka, double polomer, double vyska)
         {

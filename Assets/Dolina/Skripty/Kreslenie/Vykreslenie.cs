@@ -16,8 +16,13 @@ namespace Dolina.Kreslenie
             var l = new GameObject("Slnko").AddComponent<Light>(); l.transform.SetParent(Koren, false); l.type = LightType.Directional; l.shadows = LightShadows.Hard; l.transform.rotation = Quaternion.LookRotation(-new Vector3(smer.x, smer.y, -smer.z)); RenderSettings.sun = l; RenderSettings.fog = false;
             var sum = new Texture2D(Sum.N, Sum.N, TextureFormat.R8, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear }; sum.SetPixelData(Sum.Data, 0); sum.Apply(true, true); Shader.SetGlobalTexture("_SumT", sum);
             var h = new ushort[Voda.N * Voda.N * 4]; for (int i = 0; i < h.Length; i++) h[i] = Mathf.FloatToHalf(svet.Voda.Mriezka[i]); var voda = new Texture2D(Voda.N, Voda.N, TextureFormat.RGBAHalf, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; voda.SetPixelData(h, 0); voda.Apply(false, true); Shader.SetGlobalTexture("_VodaT", voda);
-            Castice = new Castice(z); Teren = new KresliTeren(z, svet); priroda = new Priroda(z, svet, Koren); porast = new Porast(z, svet, Koren); Okolie.Postav(z, svet, Koren);
+            Castice = new Castice(z); Teren = new KresliTeren(z, svet); priroda = new Priroda(z, svet, Koren); porast = new Porast(z, svet, Koren); stavby = Okolie.Postav(z, svet, Koren); rampa = stavby.Uzol("rampa"); rampaY = rampa.localPosition.y; for (int i = 0; i < 4; i++) pistole[i] = Array.Find(stavby.Siete, s => s.Meno == "pistol" + i).Kresli.gameObject;
         }
+        readonly Model stavby; readonly Transform rampa; readonly float rampaY; readonly GameObject[] pistole = new GameObject[4];
+        /// Dráhy zdvíhacej rampy v garáži: o koľko metrov sú nad podlahou.
+        public void Rampa(double vyska) { var p = rampa.localPosition; p.y = rampaY + (float)vyska; if (p != rampa.localPosition) rampa.localPosition = p; }
+        /// Pištoľ na stojane je vidno, len kým ju nikto nedrží.
+        public void Pistol(int i, bool visi) { if (pistole[i].activeSelf != visi) pistole[i].SetActive(visi); }
         public void Presun() => prvy = true; // po skoku na iné miesto sa všetko okolo pripraví naraz
         /// Najprv svet, potom autá a nakoniec Dokonci.
         public void Kresli(Camera c, float dt)
