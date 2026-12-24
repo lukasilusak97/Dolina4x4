@@ -1,0 +1,1 @@
+{ "name": "Dolina.Kreslenie", "rootNamespace": "Dolina.Kreslenie", "references": ["Dolina.Svet", "Dolina.Vozidla", "Unity.Mathematics", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"], "allowUnsafeCode": false }

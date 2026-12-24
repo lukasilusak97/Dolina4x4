@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptSimplifier as Z } from '/web/zjednodus.js';
 import { World, Ruts } from '/web/svet.js';
-import { T, loadTile } from '/web/dlazdica.js';
+import { T, loadTile, pixels } from '/web/dlazdica.js';
 import { PODVOZKY } from '/web/podvozky.js';
-import { KABINY } from '/web/kabiny.js';
+import { KABINY, OBRYS } from '/web/kabiny.js';
 import { loadSkins, DRUHY } from '/web/laky.js';
 import { makeNature } from '/web/priroda.js';
 import { makeBuildings } from '/web/stavby.js';
@@ -131,5 +131,28 @@ async function jazda() { const w = await svet(), { n } = await priroda1(), scene
   w.ruts = new Ruts(); const body = [], o = [0, 0, 0, 0, 0, 0]; let q = 11; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 400; i++) { const x = r() * 2000 - 1000, z = r() * 2000 - 1000; body.push(x, z, w.height(x, z), w.ground(x, z, o), ...o, w.mudDepth(x, z, o[0], o[1]), w.waterAt(x, z)); }
   await uloz('Editor/Skuska/jazdy.json', JSON.stringify({ body: body.map(r5), jazdy: von })); }
 
-const CASTI = { teren, priroda, stavby, auta, jazda };
+/* ---------- textúry povrchov a ikony tlačidiel ---------- */
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+async function png(d, w, h, f) { // plátno by pri priehľadných bodoch pokazilo farbu, preto sa PNG skladá priamo z bodov
+  const r = new Uint8Array(h * (w * 4 + 1)); for (let y = 0; y < h; y++) r.set(d.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1);
+  const z = new Uint8Array(await new Response(new Blob([r]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()), kus = (t, b) => { const o = new Uint8Array(b.length + 12), v = new DataView(o.buffer); v.setUint32(0, b.length); o.set(new TextEncoder().encode(t), 4); o.set(b, 8); let c = ~0; for (let i = 4; i < b.length + 8; i++) c = CRC[(c ^ o[i]) & 255] ^ (c >>> 8); v.setUint32(b.length + 8, ~c); return o; };
+  const hl = new Uint8Array(13), v = new DataView(hl.buffer); v.setUint32(0, w); v.setUint32(4, h); hl.set([8, 6, 0, 0, 0], 8); await uloz(f, new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), kus('IHDR', hl), kus('IDAT', z), kus('IEND', new Uint8Array(0))])); }
+async function obrazky() { // vrstvy ležia vedľa seba, riadky sú otočené, aby v Unity sedeli súradnice s webom
+  const N = 512, nac = async f => pixels(await (await fetch(new URL(f, WEB))).blob());
+  { const p = await nac('povrchy.webp'), w = p.w, L = 5, o = new Uint8Array(N * N * 4 * L); for (let y = 0; y < N; y++) for (let x = 0; x < N * L; x++) { const a = (y * w + x) * 4, q = ((N - 1 - y) * N * L + x) * 4; o[q] = p[a]; o[q + 1] = p[a + 1]; o[q + 2] = p[a + 2]; o[q + 3] = p[((y + N) * w + x) * 4]; } await png(o, N * L, N, 'Textury/povrchy.png'); }
+  { const p = await nac('laky.webp'), w = p.w, L = DRUHY.length, o = new Uint8Array(N * N * 4 * L); for (let y = 0; y < N; y++) for (let x = 0; x < N * L; x++) { const a = (y * w + x) * 4, q = ((N - 1 - y) * N * L + x) * 4; o[q] = p[a]; o[q + 1] = p[a + 1]; o[q + 2] = p[a + 2]; o[q + 3] = 255; } await png(o, N * L, N, 'Textury/laky.png'); }
+  { const p = await nac('listy.webp'); await png(new Uint8Array(p.buffer), p.w, p.hh, 'Textury/listy.png'); }
+  // ikony sú tie isté kresby ako na webe, biele na priehľadnom
+  const S = 128, x = Object.assign(document.createElement('canvas'), { width: S, height: S }).getContext('2d'), kresli = async (meno, telo, box = '0 0 32 32', hr = 2.4) => { const u = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="${box}" fill="none" stroke="#fff" color="#fff" stroke-width="${hr}" stroke-linecap="round" stroke-linejoin="round">${telo}</svg>`], { type: 'image/svg+xml' })), im = new Image(); im.src = u; await im.decode(); x.clearRect(0, 0, S, S); x.drawImage(im, 0, 0); const d = new Uint8Array(x.getImageData(0, 0, S, S).data.buffer); for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255; await png(d, S, S, `Resources/ikony/${meno}.png`); };
+  await kresli('motor', '<path d="M16 4v11M9.5 8a10.5 10.5 0 1 0 13 0"/>', undefined, 3); await kresli('vratit', '<path d="M7 12a10.5 10.5 0 1 1-1 8"/><path d="M6.5 4.5V12H14"/>', undefined, 3); await kresli('zavriet', '<path d="M8 8l16 16M24 8L8 24"/>', undefined, 3);
+  await kresli('uzavierka', '<rect x="3" y="8" width="5" height="16" rx="2" fill="currentColor"/><rect x="24" y="8" width="5" height="16" rx="2" fill="currentColor"/><path d="M8 16h2.5M21.5 16H24"/><circle cx="16" cy="16" r="5.5"/><path d="M13.5 13.5l5 5M18.5 13.5l-5 5"/>');
+  await kresli('navijak', '<circle cx="16" cy="6" r="3"/><path d="M16 9v5c4 1 6.5 3.5 6.5 7a6.5 6.5 0 0 1-13 0l-3 2.5M9.5 21l3 2.5"/>'); await kresli('navijat', '<circle cx="11" cy="19" r="8"/><circle cx="11" cy="19" r="2.5"/><path d="M11 11h18M24 6l-5 5 5 5"/>');
+  await kresli('brzda', '<path d="M16 3v10"/><rect x="5" y="13" width="22" height="14" rx="3"/><path d="M11 17.5v5M16 17.5v5M21 17.5v5"/>'); await kresli('plyn', '<rect x="10" y="3" width="12" height="22" rx="4"/><path d="M14 9h4M14 14h4M14 19h4M7 29h18"/>');
+  await kresli('volant', '<circle cx="22" cy="22" r="17"/><circle cx="22" cy="22" r="4" fill="currentColor"/><path d="M5 21h13M26 21h13M22 26v13"/>', '0 0 44 44', 4); await kresli('nakladiak', '<path fill="currentColor" d="M4 21V6h10l5 8h9v7z"/><circle cx="9" cy="25" r="3.4"/><circle cx="23" cy="25" r="3.4"/>');
+  await kresli('svetla', '<path d="M18 7c7 0 11 4 11 9s-4 9-11 9c-2-3-3-6-3-9s1-6 3-9z"/><path d="M11 10l-8 3M10 16l-8 3M11 22l-8 3"/>'); await kresli('zvuk', '<path fill="currentColor" d="M4 12.5h5l7-6v19l-7-6H4z"/><path d="M20.5 12c2 2 2 6 0 8M24.5 8.5c4 4 4 11 0 15"/>');
+  for (const n of [2, 3, 4]) for (const v of [0, 1]) await kresli(`pohon${n}_${v}`, `<path d="M16 5v22"/>${Array.from({ length: n }, (_, i) => { const y = 5 + 22 * i / (n - 1), h = n > 2 ? 5 : 7, f = i || v ? '#fff' : 'none'; return `<path d="M10 ${y}h12"/><rect x="5" y="${y - h / 2}" width="5" height="${h}" rx="1.5" fill="${f}"/><rect x="22" y="${y - h / 2}" width="5" height="${h}" rx="1.5" fill="${f}"/>`; }).join('')}`, undefined, 2);
+  const k = Math.max(...Object.values(PODVOZKY).map(d => d.size.L)); for (const [id, ob] of Object.entries(OBRYS)) { const d = PODVOZKY[id], y = d.wheel.R, L = d.size.L, ax = d.axles.map(a => (a.x - d.mid) * d.k); await kresli('obrys_' + id, `<path stroke="none" d="M${ob.map(([a, b]) => `${(a + ax[0]).toFixed(2)} ${-b}`).join('L')}Z" fill="currentColor"/><path d="M${-L / 2} ${-y * 1.75}H${L / 2}"/>${ax.map(a => `<circle cx="${a}" cy="${-y}" r="${y * .78}" stroke-width="${y * .44}"/>`).join('')}`, `${-k / 2 - .1} ${-k / 2 - 1.6} ${k + .2} ${k + .2}`, .13); }
+}
+
+const CASTI = { obrazky, teren, priroda, stavby, auta, jazda };
 await Z.ready; window.prenes = async l => { for (const k of l.length ? l : Object.keys(CASTI)) { const t = performance.now(); await CASTI[k](); console.log(`${k}: ${((performance.now() - t) / 1000).toFixed(1)} s`); } };

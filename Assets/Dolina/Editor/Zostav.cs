@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using Dolina.Kreslenie;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -25,11 +27,14 @@ namespace Dolina.Editor
             if (rd == null) { rd = ScriptableObject.CreateInstance<UniversalRendererData>(); AssetDatabase.CreateAsset(rd, Nast + "/Kreslenie.asset"); }
             var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(Nast + "/URP.asset");
             if (rp == null) { rp = UniversalRenderPipelineAsset.Create(rd); AssetDatabase.CreateAsset(rp, Nast + "/URP.asset"); }
-            rp.renderScale = 1f; rp.msaaSampleCount = 2; rp.shadowDistance = 60; rp.supportsHDR = false; rp.shadowCascadeCount = 1; rp.useSRPBatcher = true;
+            rp.renderScale = 1f; rp.msaaSampleCount = 2; rp.shadowDistance = 30; rp.mainLightShadowmapResolution = 2048; rp.supportsHDR = false; rp.shadowCascadeCount = 1; rp.useSRPBatcher = true;
             rp.supportsCameraDepthTexture = false; rp.supportsCameraOpaqueTexture = false;
             EditorUtility.SetDirty(rp);
             GraphicsSettings.defaultRenderPipeline = rp;
             for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = rp; QualitySettings.vSyncCount = 0; QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable; }
+
+            var gs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); gs.FindProperty("m_InstancingStripping").intValue = 2; gs.ApplyModifiedPropertiesWithoutUndo(); // materiály vznikajú až v hre, preto sa varianty s dávkami nesmú vyhodiť
+            PripravZdroje();
 
             PlayerSettings.companyName = "Lukas"; PlayerSettings.productName = "Dolina 4x4"; PlayerSettings.colorSpace = ColorSpace.Linear;
             var a = NamedBuildTarget.Android;
@@ -56,7 +61,24 @@ namespace Dolina.Editor
             Debug.Log("DOLINA pripravené");
         }
 
+        /// Zapíše do Resources/zdroje.asset odkazy na všetky shadery, textúry a modely.
+        static void PripravZdroje()
+        {
+            const string D = "Assets/Dolina/"; var z = AssetDatabase.LoadAssetAtPath<Zdroje>(D + "Resources/zdroje.asset"); if (z == null) { z = ScriptableObject.CreateInstance<Zdroje>(); AssetDatabase.CreateAsset(z, D + "Resources/zdroje.asset"); }
+            Shader S(string m) => AssetDatabase.LoadAssetAtPath<Shader>(D + "Shadery/" + m + ".shader"); z.Teren = S("Teren"); z.Telo = S("Telo"); z.Sklo = S("Sklo"); z.Priroda = S("Priroda"); z.Les = S("Les"); z.Trava = S("Trava"); z.Voda = S("Voda"); z.Obloha = S("Obloha"); z.Horizont = S("Horizont");
+            z.Povrchy = AssetDatabase.LoadAssetAtPath<Texture2DArray>(D + "Textury/povrchy.png"); z.Laky = AssetDatabase.LoadAssetAtPath<Texture2DArray>(D + "Textury/laky.png"); z.Obrazky = Directory.GetFiles(D + "Textury", "*.png").OrderBy(f => f, StringComparer.Ordinal).Select(f => AssetDatabase.LoadAssetAtPath<Texture2D>(f.Replace('\\', '/'))).Where(o => o != null).ToArray();
+            z.Modely = Directory.GetFiles(D + "Modely", "*.dmodel").OrderBy(f => f, StringComparer.Ordinal).Select(f => AssetDatabase.LoadAssetAtPath<GameObject>(f.Replace('\\', '/')).GetComponent<Model>()).ToArray(); EditorUtility.SetDirty(z); Debug.Log($"DOLINA zdroje: obrázkov {z.Obrazky.Length}, modelov {z.Modely.Length}, povrchov {z.Povrchy?.depth}, lakov {z.Laky?.depth}");
+        }
+
         static string Arg(string n, string d) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-" + n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : d; }
+
+        /// Hra pre Windows len na kontrolu: v editore sa nevyhadzujú varianty shaderov, v zostavenej hre áno. Spúšťa ju nastroje/kontrola.ps1.
+        public static void Windows()
+        {
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.Direct3D11 });
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scena }, locationPathName = "Build/windows/Dolina.exe", target = BuildTarget.StandaloneWindows64, targetGroup = BuildTargetGroup.Standalone, options = BuildOptions.None }); PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, true);
+            Debug.Log($"DOLINA kompilácia Windows: {r.summary.result}, chýb {r.summary.totalErrors}, {r.summary.totalSize / 1048576f:0.0} MB"); EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 2);
+        }
 
         [Serializable] class Podpis { public string subor, alias, heslo; }
 

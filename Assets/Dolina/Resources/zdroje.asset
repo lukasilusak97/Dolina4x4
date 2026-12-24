@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7dd5dd21410aae4f88dd87dd45c1d32, type: 3}
+  m_Name: zdroje
+  m_EditorClassIdentifier: Dolina.Kreslenie::Dolina.Kreslenie.Zdroje
+  Teren: {fileID: 4800000, guid: 5bb796ac09927ea4593fd855cd05fed8, type: 3}
+  Telo: {fileID: 4800000, guid: df55958428d40594e9c052418215f176, type: 3}
+  Sklo: {fileID: 4800000, guid: 38fc58658a1b7684085b30597926b844, type: 3}
+  Priroda: {fileID: 4800000, guid: 1c1eeaf5a984610408ab64b69bf3ba20, type: 3}
+  Les: {fileID: 4800000, guid: 17c7ed4c8932b7b48a00e45796f3b079, type: 3}
+  Trava: {fileID: 4800000, guid: 3160a63b8690fbe419879941833305d5, type: 3}
+  Voda: {fileID: 4800000, guid: 3d9e76d480f374d45897531bad6f295e, type: 3}
+  Obloha: {fileID: 4800000, guid: e901d5c728d81fc46bb97013830a3811, type: 3}
+  Horizont: {fileID: 4800000, guid: 6eb3bf20acf0e934a924171949c3c1e3, type: 3}
+  Povrchy: {fileID: 18700000, guid: 426096fabb7898947976e2fd9203a353, type: 3}
+  Laky: {fileID: 18700000, guid: cb435efcecb7bf844a16ebcb249fedcd, type: 3}
+  Obrazky:
+  - {fileID: 2800000, guid: 825780fb6bbc150498589acc52431fc7, type: 3}
+  - {fileID: 2800000, guid: c1c9cee47299baa4bbe119de3e66b480, type: 3}
+  - {fileID: 2800000, guid: 1642eb50172c46b458b425dde100993f, type: 3}
+  - {fileID: 2800000, guid: 85ea3b80dfe0948448b39c9975c74c80, type: 3}
+  - {fileID: 2800000, guid: cd72668e5d3265a4fa6036f5a0a9d1c6, type: 3}
+  - {fileID: 2800000, guid: d5505a74d13dff64b814f9e7db99b8a8, type: 3}
+  - {fileID: 2800000, guid: d7f9d923d7e11b24b8071ad6ea8f2526, type: 3}
+  - {fileID: 2800000, guid: 3ad3ee377c594a34aa92645f6b43e149, type: 3}
+  - {fileID: 2800000, guid: b4f2f32efd2ff7347afdb087e73d5e15, type: 3}
+  - {fileID: 2800000, guid: 95217a35d7651154a9ba08fbdce94a92, type: 3}
+  - {fileID: 2800000, guid: e0d4cf0fdae3aa64a937abf2fee8f651, type: 3}
+  - {fileID: 2800000, guid: 21c627a0dc142914a83f91de6248017c, type: 3}
+  - {fileID: 2800000, guid: 85f9a06939ba51448aa910d6b7ff58e6, type: 3}
+  - {fileID: 2800000, guid: f316c8ad2878ae847aa6c0cc4a3a2e39, type: 3}
+  - {fileID: 2800000, guid: 3c898a9b060bb1446bd7c2843685c111, type: 3}
+  - {fileID: 2800000, guid: 454aa48a4d67a6249ba48dc798b11e27, type: 3}
+  - {fileID: 2800000, guid: 898e5bba20113b84882920c1ff8c96b7, type: 3}
+  - {fileID: 2800000, guid: c86c1c9bfdc844e4191931d947c03e35, type: 3}
+  - {fileID: 2800000, guid: 2c5a43da685227b448f7c02b220de55e, type: 3}
+  - {fileID: 2800000, guid: 29215c1c54e0a4a46a2fe15a32447a13, type: 3}
+  - {fileID: 2800000, guid: a0c9ddfd121a10e48a092350aab11b96, type: 3}
+  Modely:
+  - {fileID: -212286527859865401, guid: 6de2a44d0027a8448abb6cb1af412155, type: 3}
+  - {fileID: 6212371570518417704, guid: 904380bd1ae233f41af6501b90a3c9dc, type: 3}
+  - {fileID: 4453658857553022709, guid: e0b1be6788c924e4b989b0fb8a7b3e49, type: 3}
+  - {fileID: -1585202302609928565, guid: 32ba76816823e1c48bb438140d7d3e99, type: 3}
+  - {fileID: 5780297467088984339, guid: a1ba915e10567fa4282cb690c1e749a1, type: 3}
+  - {fileID: -8112991695751000934, guid: ae1a21d47fa85f84fbeea10dcba8bdf4, type: 3}

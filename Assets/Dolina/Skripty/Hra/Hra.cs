@@ -1,6 +1,61 @@
+using System;
+using Dolina.Kreslenie;
+using Dolina.Svet;
+using Dolina.Vozidla;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Dolina
 {
-    public class Hra : MonoBehaviour { }
+    /// Spojí svet, auto, kameru a ovládanie. Celá hra začína tu.
+    public class Hra : MonoBehaviour
+    {
+        const double StartX = -670.8, StartZ = 654.4, StartYaw = -.6260; // odpočívadlo pri hlavnej ceste
+        public Krajina Svet; public Vodic Vodic; public Vykreslenie Obraz; public Camera Kamera; public readonly Sledovacia Sledovacia = new(); public Ovladanie Ovladanie; KresliAuto auto;
+
+        void Start()
+        {
+            Application.targetFrameRate = 60; Screen.sleepTimeout = SleepTimeout.NeverSleep; string id = PlayerPrefs.GetString("auto", "4x4"); if (Array.Find(Katalog.Vozidla, v => v.Id == id) == null) id = "4x4";
+            Priprav(id, PlayerPrefs.GetFloat("x", (float)StartX), PlayerPrefs.GetFloat("z", (float)StartZ), PlayerPrefs.GetFloat("yaw", (float)StartYaw)); if (!Application.isEditor) Rozlisenie(Mathf.Min(1, 1200f / Screen.height));
+        }
+        public void Priprav(string id, double x = StartX, double z = StartZ, double yaw = StartYaw, bool skuska = false)
+        {
+            Svet = Krajina.Nacitaj(); Obraz = new Vykreslenie(Zdroje.Nacitaj(), Svet); Kamera = new GameObject("Kamera").AddComponent<Camera>(); Kamera.nearClipPlane = .25f; Kamera.farClipPlane = 3600; Kamera.fieldOfView = 52; Kamera.allowHDR = false; Kamera.clearFlags = CameraClearFlags.SolidColor; Kamera.backgroundColor = new Color(.6f, .6f, .58f); if (skuska) return;
+            Zapoj(null); NoveAuto(id, x, z, yaw);
+        }
+        public void Zapoj(Camera c) { Ovladanie = new Ovladanie(c) { Vymen = Vymen, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Priblizenie = k => Sledovacia.Priblizenie(k) }; }
+        public void NoveAuto(string id, double x, double z, double yaw)
+        {
+            auto?.Dispose(); Vodic?.Dispose(); Vodic = new Vodic(new Zostava(id), Svet); Vodic.Postav(x, z, yaw); auto = new KresliAuto(Obraz.Zdroje, Vodic, Obraz.Koren); Sledovacia.Nove(Vodic); Ovladanie?.Auto(Vodic); Obraz.Presun();
+        }
+        void Kde(out double x, out double z, out double yaw) { Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); x = p.x; z = p.z; yaw = Sledovacia.Yaw(Vodic.Auto); }
+        void Vymen(string id) { Kde(out var x, out var z, out var yaw); NoveAuto(id, x, z, yaw); Uloz(); }
+        /// Prevrátené auto postaví na najbližšie miesto na ceste, v smere, ktorým išlo.
+        void Vratit()
+        {
+            Kde(out var x, out var z, out var yaw); double naj = 1e18, nx = x, nz = z, ny = yaw; foreach (var c in Svet.Mapa.cesty) for (int i = 0; i + 5 < c.p.Length; i += 3) { double dx = c.p[i] - x, dz = c.p[i + 1] - z, d = dx * dx + dz * dz; if (d >= naj) continue; naj = d; nx = c.p[i]; nz = c.p[i + 1]; ny = Math.Atan2(-(c.p[i + 4] - nz), c.p[i + 3] - nx); }
+            if (Math.Cos(ny - yaw) < 0) ny += Math.PI; Vodic.Postav(nx, nz, ny); Sledovacia.Nove(Vodic); Obraz.Presun();
+        }
+
+        void Update() => Krok(Mathf.Min(Time.deltaTime, .1f));
+        public void Krok(float dt) { if (Vodic == null) return; var v = Ovladanie.Citaj(dt); Krok(dt, v); Ovladanie.Ukaz(v, dt); if (!Application.isEditor) Plynulost(Time.unscaledDeltaTime); }
+        public void Krok(float dt, Vstup v) { Vodic.Krok(dt, v); Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform); auto.Svetla = Ovladanie != null && Ovladanie.Svetla; Obraz.Kresli(Kamera, dt); auto.Kresli(dt); }
+
+        // ---- plynulosť: na pomalšom zariadení klesne rozlíšenie obrazu, nie tlačidiel ----
+        float cas, merane; int snimok; static void Rozlisenie(float s) { if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) a.renderScale = s; }
+        void Plynulost(float dt)
+        {
+            if ((cas += dt) < 4) return; merane += dt; if (++snimok < 90) return; float p = merane / snimok; merane = 0; snimok = 0; if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a && p > 1 / 45f && a.renderScale > .55f) a.renderScale = Mathf.Max(.55f, a.renderScale * .88f);
+        }
+        void Uloz() { if (Vodic == null) return; Kde(out var x, out var z, out var yaw); PlayerPrefs.SetString("auto", Vodic.Zostava.Podvozok.Id); PlayerPrefs.SetFloat("x", (float)x); PlayerPrefs.SetFloat("z", (float)z); PlayerPrefs.SetFloat("yaw", (float)yaw); PlayerPrefs.Save(); }
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        /// Skúška zostavenej hry: Dolina.exe -snimka subor.png ju odfotí a skončí.
+        System.Collections.IEnumerator Snimka(string kam) { for (int i = 0; i < 120; i++) yield return null; ScreenCapture.CaptureScreenshot(kam); for (int i = 0; i < 30; i++) yield return null; Application.Quit(); }
+        void OnEnable() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-snimka"); if (i > 0) StartCoroutine(Snimka(a[i + 1])); }
+#endif
+        void OnApplicationPause(bool p) { if (p) Uloz(); }
+        void OnApplicationQuit() => Uloz();
+        void OnDestroy() => Vodic?.Dispose();
+    }
 }

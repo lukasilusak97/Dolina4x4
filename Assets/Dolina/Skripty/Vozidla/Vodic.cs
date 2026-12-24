@@ -9,7 +9,7 @@ namespace Dolina.Vozidla
     public class Vodic : IDisposable
     {
         public readonly Zostava Zostava; public readonly Auto Auto; public readonly Riadenie Riadenie; public readonly Prevodovka Prevodovka = new(); public readonly Klucik Motor = new();
-        public bool Vsetky, Uzavierky, NavijakBezi; public int Low; public double Volant, Rychlost; // Low: stupeň redukcie -1, 0, 1; Rychlost: čo chce plyn
+        public bool Vsetky, Uzavierky, NavijakBezi, Brzdi; public int Low; public double Volant, Rychlost; // Low: stupeň redukcie -1, 0, 1; Rychlost: čo chce plyn
         readonly Povely p = new(); bool plynPredtym; double prevrateny;
         public bool Jazdi => Motor.Stav == StavMotora.Bezi; public double Prevrateny => prevrateny;
         public bool HnaneVsetky => Vsetky || Zostava.Typ.Awd == Vybava.Stale;
@@ -24,7 +24,7 @@ namespace Dolina.Vozidla
 
         public void Krok(double dt, Vstup v)
         {
-            Volant += (v.Volant - Volant) * Math.Min(1, dt * 7); bool ide = Motor.Krok(dt), g = ide && v.Plyn, b = v.Brzda; double r = Auto.Rychlost; var t = Zostava.Typ; var G = Prevodovka.Volba; if (v.Plyn && !plynPredtym) Motor.Nastartuj(Zostava.Motor); plynPredtym = v.Plyn; // nové stlačenie plynu naštartuje, ťah príde, až keď motor beží
+            Volant += (v.Volant - Volant) * Math.Min(1, dt * 7); bool ide = Motor.Krok(dt), g = ide && v.Plyn, b = Brzdi = v.Brzda; double r = Auto.Rychlost; var t = Zostava.Typ; var G = Prevodovka.Volba; if (v.Plyn && !plynPredtym) Motor.Nastartuj(Zostava.Motor); plynPredtym = v.Plyn; // nové stlačenie plynu naštartuje, ťah príde, až keď motor beží
             Prevodovka.Krok(dt, t, Vsetky && t.Awd == Vybava.Volba, Low, Auto.OtackyMotora * Zostava.Podvozok.Koleso, r, Auto.Tah, g, Zostava.Podvozok.Nakladiak ? .5 : .35); double top = Prevodovka.Max;
             if (G == Volic.N) Rychlost = r; // motor je odpojený, brzda ide priamo na kolesá
             else if (G == Volic.R && g) Rychlost = Rychlost > 0 ? Math.Max(0, Rychlost - 9 * dt) : Math.Max(-Prevodovka.Spiatocka, Rychlost - 2.4 * dt);
