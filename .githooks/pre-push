@@ -1,0 +1,9 @@
+#!/bin/sh
+# Po pushi do main spustí na pozadí kompiláciu a vydanie APK. Zapnutie: git config core.hooksPath .githooks
+while read -r _ sha ref _; do
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  if [ "$ref" = refs/heads/main ]; then
+    pwsh -NoProfile -Command "Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile','-File','nastroje/vydaj.ps1','-Cakaj','$sha'" </dev/null >/dev/null 2>&1
+  fi
+done
+exit 0

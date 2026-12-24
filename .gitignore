@@ -1,5 +1,7 @@
 /Library/
 /Temp/
+/.utmp/
+/Assets/Resources/PerformanceTestRun*
 /Obj/
 /obj/
 /Logs/
@@ -21,3 +23,5 @@ podpis.json
 .vs/
 .idea/
 __pycache__/
+
+nastroje/prenos/node_modules/
