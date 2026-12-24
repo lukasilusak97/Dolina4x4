@@ -17,7 +17,7 @@ Shader "Dolina/Trava"
             CBUFFER_START(UnityPerMaterial)
             float4 _Obr_ST; float _Od, _Do;
             CBUFFER_END
-            struct F { float4 c : SV_POSITION; float2 uv : TEXCOORD0; half3 f : TEXCOORD1; half4 hm : TEXCOORD2; half2 s : TEXCOORD3; float3 w : TEXCOORD4; };
+            struct F { float4 c : SV_POSITION; float2 uv : TEXCOORD0; half3 f : TEXCOORD1; half4 hm : TEXCOORD2; half2 s : TEXCOORD3; float3 w : TEXCOORD4; half3 sv : TEXCOORD5; };
             F vert(float3 p : POSITION, half4 f : COLOR, float2 uv : TEXCOORD0, float3 t : TEXCOORD1)
             {
                 F o; float3 a = Web(p), d = Web(t); float k = 1. - smoothstep(_Od, _Do, distance(a.xz, _Kam.xz)); d *= k; o.uv = uv; o.f = f.rgb * 2.;
@@ -26,9 +26,9 @@ Shader "Dolina/Trava"
                 #else
                 o.s = half2(f.a, .62 + .38 * f.a);
                 #endif
-                o.w = a + d; o.s.x *= Mraky(o.w); o.c = TransformWorldToHClip(Web(o.w)); o.hm = Hmla(o.w); return o;
+                o.w = a + d; o.s.x *= Mraky(o.w); o.c = TransformWorldToHClip(Web(o.w)); o.hm = Hmla(o.w); o.sv = Svetla(o.w, normalize(_Kam.xyz - o.w)); return o;
             }
-            half4 frag(F i) : SV_Target { half4 t = SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv); half a = saturate((t.a - .38) / max(fwidth(t.a), .0001) + .5); clip(a - .05); return half4(Von(t.rgb * i.f * (SLNKO * _Slnko.y * i.s.x * Tien(Web(i.w)) + OBLOHA * i.s.y), i.hm), a); }
+            half4 frag(F i) : SV_Target { half4 t = SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv); half a = saturate((t.a - .38) / max(fwidth(t.a), .0001) + .5); clip(a - .05); return half4(Von(t.rgb * i.f * (SLNKO * _Slnko.y * i.s.x * Tien(Web(i.w)) + OBLOHA * i.s.y + i.sv * i.s.y), i.hm), a); }
             ENDHLSL
         }
     }

@@ -11,7 +11,7 @@ Shader "Dolina/Telo"
         #include "Spolocne.hlsl"
         TEXTURE2D(_Obr); SAMPLER(sampler_Obr); TEXTURE2D_ARRAY(_Laky); SAMPLER(sampler_Laky);
         CBUFFER_START(UnityPerMaterial)
-        float4 _Obr_ST; half4 _Farba; float _Strany; float4 _BlatoA, _BlatoB, _BlatoP; half4 _Ziara[8]; // BlatoP: výška vrchu, kolesá, vlhkosť, výška zeme pod autom
+        float4 _Obr_ST; half4 _Farba; float _Strany; float4 _BlatoA, _BlatoB, _BlatoP; half4 _Ziara[16]; float4 _Kab[3], _KabA, _KabB, _KabS; // BlatoP: výška vrchu, kolesá, vlhkosť, výška zeme pod autom
         CBUFFER_END
         float _Zem[75]; float4 _KolP, _KolX, _KolY, _KolZ; float4 _Pruz[4]; // pneumatika: výšky zeme pod behúňom, stred + mierka, smery; pružina: konce a smery koncov, všetko vo webe
 
@@ -55,7 +55,7 @@ Shader "Dolina/Telo"
             F vert(A v)
             {
                 F o; float3 n; Tvar(v, o.w, n); o.n = n; o.c = TransformWorldToHClip(Web(o.w)); o.f = FastSRGBToLinear(v.f.rgb) * _Farba.rgb; o.lp = v.p; o.ln = v.n; o.hm = Hmla(o.w); int l = (int)(v.d.x * 255. + .5) - 1; if (l == 3) o.f *= .5; // kov odráža menej rozptýleného svetla
-                o.d = half4(l, v.d.z, v.d.w, Mraky(o.w)); o.z = _Ziara[(int)(v.d.y * 255. + .5) & 7].rgb; o.uv = v.uv;
+                o.d = half4(l, v.d.z, v.d.w, Mraky(o.w)); o.z = _Ziara[(int)(v.d.y * 255. + .5) & 15].rgb; o.uv = v.uv;
                 #if defined(_PRUZINA)
                 o.f = _Farba.rgb; o.d.xyz = half3(-1, .15, 0); o.z = 0; o.lp = float3(v.p.x * 2., v.p.y, 0); o.ln = half3(0, 1, 0);
                 #endif
@@ -77,6 +77,7 @@ Shader "Dolina/Telo"
                 if (i.d.z < .5)
                 {
                     float d = BlatoVo(i.w.y, _BlatoA, _BlatoB, _BlatoP), film, gd; half3 mc;
+                    { float4 u = float4(Web(i.w), 1.); float3 l = float3(dot(_Kab[0], u), dot(_Kab[1], u), dot(_Kab[2], u)); float hore = _KabB.y + .16 * step(n.y, -.3); d *= 1. - step(_KabA.x, l.x) * step(_KabA.y, l.y) * step(_KabA.z, l.z) * step(l.y, hore) * step(l.z, _KabB.z) * step(l.x, _KabB.x) * step(dot(_KabS.xyz, l) + _KabS.w, 0.); } // vnútro kabíny
                     #if defined(_PNEU)
                     d = max(_BlatoP.y, d * .5);
                     #endif
@@ -85,7 +86,7 @@ Shader "Dolina/Telo"
                 #endif
                 half zrkadlo = i.d.x < -.5 && i.d.z > .5 && M > .05; if (zrkadlo > .5) { c *= .06; M = 0.; } // spätné zrkadlo: samo tmavé, ukáže len okolie
                 half3 rr = reflect(V, n); half li = i.d.w * Tien(Web(i.w)); half3 o = c * (SLNKO * max(dot(n, _Slnko), 0.) * li * (1. - M * .5) + (ZOblohy(n) + lerp(half3(.05, .045, .035), half3(.17, .19, .20), n.y * .5 + .5)) * (1. - M * .5));
-                o += Nebo(normalize(half3(rr.x, max(rr.y, .02), rr.z))) * smoothstep(-.35, .25, rr.y) * (M * c * .5 + M * .03) + SLNKO * pow(max(dot(rr, _Slnko), 0.), 40.) * M * .25 * li + i.z + zrkadlo * Odraz(rr) * .8; return half4(Von(o, i.hm), 1.);
+                o += Nebo(normalize(half3(rr.x, max(rr.y, .02), rr.z))) * smoothstep(-.35, .25, rr.y) * (M * c * .5 + M * .03) + SLNKO * pow(max(dot(rr, _Slnko), 0.), 40.) * M * .25 * li + i.z + zrkadlo * Odraz(rr) * .8; o += c * Svetla(i.w, n) * (1. - M * .5); return half4(Von(o, i.hm), 1.);
             }
             ENDHLSL
         }

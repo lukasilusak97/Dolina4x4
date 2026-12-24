@@ -54,6 +54,26 @@ void Blato(float3 lp, float d, float vlhko, out half3 c, out float film, out flo
     float3 q = lp * 9.; float s = Sum((q.xy + q.z * .73) * 6.4) * .6 + Sum((q.zy + q.x * .61) * 12.2) * .4; vrstva = smoothstep(.84 - d * .8, 1.14 - d * .8, s + .24) * min(1., d * 4.); film = min(1., d * 1.5) * (.35 + .5 * s); c = lerp(half3(.17, .125, .078), half3(.060, .042, .026), vlhko) * (.55 + .9 * s);
 }
 
+// svetlá áut (Reflektory.cs): poloha a dosah, smer a druh, farba
+#define SVETIEL 10
+float _SvetN; float4 _SvetP[SVETIEL], _SvetS[SVETIEL], _SvetF[SVETIEL];
+half3 Svetla(float3 w, half3 n)
+{
+    half3 o = 0; int m = (int)_SvetN;
+    for (int i = 0; i < m; i++)
+    {
+        float3 d = w - _SvetP[i].xyz; float r2 = dot(d, d), R = _SvetP[i].w; if (r2 > R * R) continue;
+        float3 l = d * rsqrt(max(r2, .01)), s = _SvetS[i].xyz; float f = dot(l, s), u = 1. - r2 / (R * R), k = _SvetS[i].w, t;
+        if (k < .5) { float3 h = normalize(float3(0., 1., 0.) - s * s.y), b = cross(s, h); float q = 1. / max(f, .05), y = dot(l, h) * q, x = dot(l, b) * q; t = step(.05, f) * smoothstep(.035, -.02, y - .10 * saturate(x)) * exp(-x * x * 1.7 + min(y, 0.) * 3.2); } // stretávacie: ostrá hranica, vpravo stúpa
+        else if (k < 1.5) t = pow(max(f, 0.), 70.) + .10 * pow(max(f, 0.), 8.); // diaľkové
+        else if (k < 2.5) t = pow(max(f, 0.), 5.); // rampa
+        else if (k < 3.5) t = max(f, 0.); // zadné
+        else { float2 h = l.xz / max(length(l.xz), .01); t = pow(abs(dot(h, s.xz)), 26.) * (1. - l.y * l.y) + .03; } // maják sa otáča a svieti na dve strany
+        o += _SvetF[i].rgb * (t * u * u / (r2 + 1.5) * (saturate(-dot(n, l)) * .88 + .12));
+    }
+    return o;
+}
+
 float3 _LightDirection;
 float4 DoTiena(float3 p, float3 n) { float4 c = TransformWorldToHClip(ApplyShadowBias(p, n, _LightDirection)); return ApplyShadowClamping(c); }
 #endif

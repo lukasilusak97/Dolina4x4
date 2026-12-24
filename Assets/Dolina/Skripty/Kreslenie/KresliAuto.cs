@@ -12,17 +12,28 @@ namespace Dolina.Kreslenie
     {
         const double Prevod1 = 37.0 / 9, Priebezna = .12; const int Zavitov = 64, Hran = 5; // Prevod1: rozvodovka nápravy, Priebezna: výška hriadeľa cez skriňu
         readonly Vodic v; readonly Auto auto; readonly Podvozok D; readonly double K; readonly Model model; readonly Dictionary<string, Transform> uzly = new(); readonly Dictionary<Transform, Quaternion> pokoj = new(); readonly List<Material> maty = new(); public readonly Spina Spina;
-        readonly MeshRenderer[] pneu; readonly MaterialPropertyBlock blok = new(); readonly float[] odtlacok = new float[75]; readonly double[] vnut, stabilUhol; readonly Mesh zavit; readonly MaterialPropertyBlock[] pruziny; RenderParams rpPruz; readonly Material mPruz; readonly Vector4[] pruz = new Vector4[4], ziara = new Vector4[8];
-        static readonly int ZEM = Shader.PropertyToID("_Zem"), KP = Shader.PropertyToID("_KolP"), KX = Shader.PropertyToID("_KolX"), KY = Shader.PropertyToID("_KolY"), KZ = Shader.PropertyToID("_KolZ"), PRUZ = Shader.PropertyToID("_Pruz"), ZIARA = Shader.PropertyToID("_Ziara");
-        public bool Svetla;
+        readonly MeshRenderer[] pneu; readonly MaterialPropertyBlock blok = new(); readonly float[] odtlacok = new float[75]; readonly double[] vnut, stabilUhol; readonly Mesh zavit; readonly MaterialPropertyBlock[] pruziny; RenderParams rpPruz; readonly Material mPruz; readonly Vector4[] pruz = new Vector4[4]; static readonly Vector4[] SkloStaleho = Stale();
+        static readonly int ZEM = Shader.PropertyToID("_Zem"), KP = Shader.PropertyToID("_KolP"), KX = Shader.PropertyToID("_KolX"), KY = Shader.PropertyToID("_KolY"), KZ = Shader.PropertyToID("_KolZ"), PRUZ = Shader.PropertyToID("_Pruz"), ZIARA = Shader.PropertyToID("_Ziara"), VNUTRI = Shader.PropertyToID("_Vnutri"), KAB = Shader.PropertyToID("_Kab"), KABA = Shader.PropertyToID("_KabA"), KABB = Shader.PropertyToID("_KabB"), KABS = Shader.PropertyToID("_KabS");
+        readonly Vykreslenie obraz; public readonly SvetlaAuta Svetla; public readonly Stierace Stierace; readonly Stopa stopa; readonly Material sklo; public readonly double3 Oko; // Oko: hlava vodiča v súradniciach rámu
+        /// Pre dym: podiel najvyšších otáčok a záťaž motora od 0 do 1. Hybe: false, keď hra stojí a kolesá nemajú čo striekať. Zdnu: kamera je v kabíne.
+        public double Otacky, Zataz; public bool Hybe = true, Zdnu;
+        // Vnútro kabíny ostáva bez blata: škatuľa podľa okien v súradniciach rámu a rovina čelného skla.
+        readonly Vector4 kabA, kabB, kabS; readonly Vector4[] kab = new Vector4[3];
+        (Vector4, Vector4, Vector4) Kabina()
+        {
+            var a = Vector3.one * 99; var b = -a; foreach (var s in model.Siete) { if (s.Typ != "sklo") continue; var p = s.Tvar.vertices; var c = s.Tvar.colors; for (int i = 0; i < p.Length; i++) if (c[i].g < .45f) { a = Vector3.Min(a, p[i]); b = Vector3.Max(b, p[i]); } } // svetlé sklá patria svetlometom
+            var st = model.Uzol("stierac0"); var n = st.localRotation * Vector3.back; return (new Vector4(a.x + .03f, a.y - .65f * (float)K, a.z + .02f), new Vector4(st.localPosition.x + .03f, b.y + .02f, b.z - .02f), new Vector4(n.x, n.y, n.z, -Vector3.Dot(n, st.localPosition) + .02f));
+        }
+        static Vector4[] Stale() { var v = new Vector4[16]; v[11] = new Vector4(1, .88f, .66f) * 1.6f; v[12] = new Vector4(1, .74f, .42f) * .22f; return v; } // svetlá budov: lampy a okná
 
         /// Materiál pre auto alebo stavbu; obr je meno obrázka alebo nič.
-        public static Material Telo(Zdroje z, string obr = "", bool vyrez = false) { var m = new Material(z.Telo); m.SetTexture("_Laky", z.Laky); if (!string.IsNullOrEmpty(obr)) { m.EnableKeyword("_OBR"); m.SetTexture("_Obr", z.Obrazok(obr)); if (vyrez) m.EnableKeyword("_VYREZ"); } m.SetVectorArray("_Ziara", new Vector4[8]); return m; }
+        public static Material Telo(Zdroje z, string obr = "", bool vyrez = false) { var m = new Material(z.Telo); m.SetTexture("_Laky", z.Laky); if (!string.IsNullOrEmpty(obr)) { m.EnableKeyword("_OBR"); m.SetTexture("_Obr", z.Obrazok(obr)); if (vyrez) m.EnableKeyword("_VYREZ"); } m.SetVectorArray("_Ziara", SkloStaleho); return m; }
 
-        public KresliAuto(Zdroje z, Vodic vodic, Transform rodic)
+        public KresliAuto(Vykreslenie o, Vodic vodic)
         {
+            obraz = o; var z = o.Zdroje; var rodic = o.Koren;
             v = vodic; auto = v.Auto; D = auto.D; K = D.K; Spina = new Spina(D); model = UnityEngine.Object.Instantiate(z.Model(D.Id), rodic); foreach (var u in model.Uzly) { uzly[u.name] = u; pokoj[u] = u.localRotation; }
-            var podla = new Dictionary<string, Material>(); pneu = new MeshRenderer[D.Kolies]; var sklo = new Material(z.Sklo); maty.Add(sklo);
+            var podla = new Dictionary<string, Material>(); pneu = new MeshRenderer[D.Kolies]; sklo = new Material(z.Sklo); maty.Add(sklo);
             mat = (typ, obr, vyrez) => { if (typ == "sklo") return sklo; string k = typ == "pneu" ? "pneu" : obr; if (podla.TryGetValue(k, out var m)) return m; podla[k] = m = Telo(z, typ == "pneu" ? "" : obr, vyrez); m.EnableKeyword("_BLATO"); if (typ == "pneu") m.EnableKeyword("_PNEU"); maty.Add(m); return m; };
             foreach (var s in model.Siete)
             {
@@ -30,7 +41,7 @@ namespace Dolina.Kreslenie
                 if (s.Typ == "pneu") { string n = s.Kresli.transform.parent.name; pneu[(n[6] - '0') * 2 + n[7] - '0'] = s.Kresli; }
             }
             mPruz = Telo(z); mPruz.EnableKeyword("_BLATO"); mPruz.EnableKeyword("_PRUZINA"); mPruz.SetColor("_Farba", new Color(.722f, .227f, .110f)); maty.Add(mPruz); zavit = Zavit(); pruziny = new MaterialPropertyBlock[D.Kolies]; for (int i = 0; i < pruziny.Length; i++) pruziny[i] = new(); rpPruz = new RenderParams(mPruz) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On };
-            vnut = new double[D.Kolies]; stabilUhol = new double[D.Kolies]; balenia = z.Model("naklad"); Naloz();
+            vnut = new double[D.Kolies]; stabilUhol = new double[D.Kolies]; balenia = z.Model("naklad"); Naloz(); Svetla = new SvetlaAuta(z, model); Stierace = new Stierace(model); stopa = new Stopa(v, o.Castice, o.Vlnky, model.Uzol("vyfuk")); (kabA, kabB, kabS) = Kabina(); var hlava = model.Uzol("oko").localPosition; Oko = new(hlava.x, hlava.y, -hlava.z);
         }
         readonly Func<string, string, bool, Material> mat; readonly Model balenia; readonly List<GameObject> naklad = new();
         /// Ukáže korbu a náklad podľa zostavy. Každý druh materiálu má jednu sieť, ktorú zdieľajú všetky kusy.
@@ -45,7 +56,7 @@ namespace Dolina.Kreslenie
         }
         static void Znic(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
         public void Ukaz(bool a) { if (model.gameObject.activeSelf != a) model.gameObject.SetActive(a); }
-        public void Dispose() { Znic(model.gameObject); foreach (var m in maty) Znic(m); Znic(zavit); }
+        public void Dispose() { Znic(model.gameObject); foreach (var m in maty) Znic(m); Znic(zavit); Svetla.Dispose(); }
         static Mesh Zavit()
         {
             var p = new List<Vector3>(); var ix = new List<int>(); for (int i = 0; i <= Zavitov; i++) for (int j = 0; j < Hran; j++) p.Add(new Vector3((float)i / Zavitov, (float)j / Hran, 0)); for (int i = 0; i < Zavitov; i++) for (int j = 0; j < Hran; j++) { int a = i * Hran + j, b = i * Hran + (j + 1) % Hran; ix.AddRange(new[] { a, b, a + Hran, b, b + Hran, a + Hran }); }
@@ -81,7 +92,7 @@ namespace Dolina.Kreslenie
                 for (int i = 0; i < 2; i++)
                 {
                     int s = i * 2 - 1, w = a * 2 + i; var tl = D.Tlmic(a, s); double3 p = R(tl.B), q = A(tl.A); Mier("tlmicH" + a + i, p, q - p, rx); Mier("tlmicD" + a + i, q, p - q, rx);
-                    var pr = D.Pruzina(a, s); double3 pt = R(pr.B), pb = A(pr.A); pruz[0] = Prevod.Web(pt, K); pruz[1] = Prevod.Web(ry); pruz[2] = Prevod.Web(pb); pruz[3] = Prevod.Web(hore); pruziny[w].SetVectorArray(PRUZ, pruz); rpPruz.matProps = pruziny[w]; rpPruz.worldBounds = new Bounds(Prevod.P((pt + pb) / 2), Vector3.one * (float)K); Graphics.RenderMesh(rpPruz, zavit, 0, Matrix4x4.identity);
+                    var pr = D.Pruzina(a, s); double3 pt = R(pr.B), pb = A(pr.A); pruz[0] = Prevod.Web(pt, K); pruz[1] = Prevod.Web(ry); pruz[2] = Prevod.Web(pb); pruz[3] = Prevod.Web(hore); pruziny[w].SetVectorArray(PRUZ, pruz); rpPruz.matProps = pruziny[w]; rpPruz.worldBounds = new Bounds(Prevod.P((pt + pb) / 2), Vector3.one * (float)K); if (!Vykreslenie.Naprazdno) Graphics.RenderMesh(rpPruz, zavit, 0, Matrix4x4.identity);
                     // koleso
                     auto.Poloha(auto.TelKoleso(w), out var wp, out var wq); Daj("koleso" + a + i, wp, wq); double3 kz = V.Rot(wq, Z), ky = V.Norm(Y - kz * kz.y), kx = math.cross(ky, kz); auto.Odtlacok(wp, wq, odtlacok); blok.SetFloatArray(ZEM, odtlacok); blok.SetVector(KP, Prevod.Web(wp, K)); blok.SetVector(KX, Prevod.Web(kx)); blok.SetVector(KY, Prevod.Web(ky)); blok.SetVector(KZ, Prevod.Web(kz)); pneu[w]?.SetPropertyBlock(blok);
                     double th = auto.Natoc0[w] + (auto.Natoc[w] - auto.Natoc0[w]) * auto.Medzi;
@@ -103,9 +114,11 @@ namespace Dolina.Kreslenie
                     Otoc("stabil" + a, Prevod.Z(sum));
                 }
             }
-            // svetlá: 1 stretávacie, 2 diaľkové, 3 zadné, 4 spiatočka, 5 smerovky, 6 a 7 vnútro svetlometov
-            float sv = Svetla ? 1 : 0; ziara[1] = new Vector4(1, .85f, .60f) * 9 * sv; ziara[3] = new Vector4(1, .003f, .001f) * (v.Brzdi ? 1.7f : .6f * sv); ziara[4] = new Vector4(1, .92f, .79f) * (v.Prevodovka.Volba == Volic.R ? 1 : 0); ziara[5] = new Vector4(1, .14f, 0) * .5f * sv; ziara[6] = new Vector4(1, .85f, .60f) * .75f * sv;
-            foreach (var m in maty) { Spina.Nastav(m, (float)rp.y); m.SetVectorArray(ZIARA, ziara); }
+            var k = obraz.Pohlad; double3 kam = new(k.X, k.Y, k.Z); double d = math.length(kam - rp); Svetla.Kresli(dt, v.Svetla, v.Brzdi, v.Prevodovka.Volba == Volic.R, rp, rq, kam, d < 70 ? obraz.Reflektory : null);
+            Stierace.Krok(dt, v.Stierace, Spina.Pri(1.55 * Math.Max(1, K))); for (int i = 0; i < 3; i++) Otoc("stierac" + i, Prevod.Z(Stierace.Uhol)); Stierace.Nastav(sklo); sklo.SetFloat(VNUTRI, Zdnu ? 1 : 0); if (Hybe && d < 90) stopa.Krok(dt, Otacky, Zataz);
+            { var w = model.Uzol("ram").worldToLocalMatrix; for (int i = 0; i < 3; i++) kab[i] = w.GetRow(i); }
+            float okraj = Zdnu ? .06f : 0; Vector4 k0 = kabA - new Vector4(okraj, 0, okraj, 0), k1 = kabB + new Vector4(0, 0, okraj, 0), k2 = kabS + new Vector4(0, 0, 0, Zdnu ? 0 : .08f); // zvonka nesmie očistiť rám okna
+            foreach (var m in maty) { Spina.Nastav(m, (float)rp.y); m.SetVectorArray(KAB, kab); m.SetVector(KABA, k0); m.SetVector(KABB, k1); m.SetVector(KABS, k2); m.SetVectorArray(ZIARA, Svetla.Sklo); }
         }
     }
 }

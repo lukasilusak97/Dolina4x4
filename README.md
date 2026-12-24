@@ -18,10 +18,12 @@ Natívna verzia webovej hry Dolina 4x4. Pôvodný webový zdroj je na porovnanie
 | `Assets/Dolina/Skripty/Zvuk` | zvuk podľa motora a okolia; nahrávky sú v `Resources/zvuky`, z webu ich dá `nastroje/prenos/zvuky.mjs` |
 | `Assets/Dolina/Skripty/Hra` | spojenie častí, kamera, dotykové ovládanie |
 | `Modely/*.blend` | zdroj modelov: `vozidla.blend` a `svet.blend`, do hry ich dá `nastroje/blender/vyvoz.py` |
+| `nastroje/benzinka.py`, `nastroje/blender/doplnky.py` | jednorazové úpravy, ktoré pridali benzínku do mapy a stierače, majáky, rampy a benzínku do modelov |
 
 ## Skúšky
 
 - `pwsh nastroje/unity.ps1 Dolina.Editor.Skuska.Porovnaj` porovná fyziku s webovou verziou
+- `pwsh nastroje/unity.ps1 Dolina.Editor.Skuska.Zatacanie` zmeria polomer zatáčania a náklon všetkých vozidiel, prázdnych aj naložených
 - `pwsh nastroje/unity.ps1 Dolina.Editor.Hranie.Spusti -Grafika -Bez -Okno` zahrá hru umelými prstami
 - `pwsh nastroje/unity.ps1 Dolina.Editor.Snimky.Odfot -Grafika` odfotí miesta na mape do `Build/snimky`; `-Len naklad` odfotí len snímky, ktorých meno tak začína
 - `pwsh nastroje/unity.ps1 Dolina.Editor.SpoluSkuska.Spusti` skúša spoločnú hru bez obrazu: pripojenie, koľaje, náraz, ťahanie, odchod hráčov, poškodené správy

@@ -14,7 +14,7 @@ namespace Dolina
 
         protected Obrazovka(string meno, Camera kamera)
         {
-            var g = new GameObject(meno); platno = g.AddComponent<Canvas>(); if (kamera) { platno.renderMode = RenderMode.ScreenSpaceCamera; platno.worldCamera = kamera; platno.planeDistance = 1; } else platno.renderMode = RenderMode.ScreenSpaceOverlay; mierka = g.AddComponent<CanvasScaler>(); mierka.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; Prisposob(kamera ? kamera.pixelHeight : Screen.height);
+            var g = new GameObject(meno); platno = g.AddComponent<Canvas>(); if (kamera) { platno.renderMode = RenderMode.ScreenSpaceCamera; platno.worldCamera = kamera; platno.planeDistance = .27f; } else platno.renderMode = RenderMode.ScreenSpaceOverlay; mierka = g.AddComponent<CanvasScaler>(); mierka.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; Prisposob(kamera ? kamera.pixelHeight : Screen.height);
             kus = Zaoblenie(); pismo = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); plocha = Cela("plocha", platno.transform);
         }
         public bool Zobrazene => platno.gameObject.activeSelf;

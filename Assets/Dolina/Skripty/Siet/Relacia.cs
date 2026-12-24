@@ -24,7 +24,7 @@ namespace Dolina.Siet
     /// Všetko beží z hlavného vlákna v Krok, nič nečaká.
     public class Relacia : IDisposable
     {
-        public const int Verzia = 1, Najviac = 4; public const double Tik = .05, Ticho = 60; const int Pomaly = 24 * 1024; // Ticho: telefón môže byť chvíľu v pozadí
+        public const int Verzia = 2, Najviac = 4; public const double Tik = .05, Ticho = 60; const int Pomaly = 24 * 1024; // Ticho: telefón môže byť chvíľu v pozadí
         public readonly bool Hostitel; public int Ja { get; private set; } = -1; public readonly SortedDictionary<int, Hrac> Hraci = new(); public bool Bezi { get; private set; } = true; public string Preco = ""; public readonly string Meno;
         public Action<Hrac> Prisiel, Odisiel; public Action<Hrac, byte[]> Poloha; public Action Vnutri; public Func<(double x, double z)> Kde;
         readonly Socket pocuva, otazky; readonly int port; readonly List<Spojenie> spoje = new(); readonly byte[] buf = new byte[512]; readonly KolajeSiete kolaje; readonly Kolaje svet; string zostava = ""; double dalej;

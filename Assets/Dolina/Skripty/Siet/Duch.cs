@@ -25,7 +25,7 @@ namespace Dolina.Siet
             f.P = p.P + (q.P - p.P) * w; f.Rych = g > 0 && w < 1 + 200 / g && hra > p.Cas ? (q.P - p.P) / g * 1000 : 0; f.Q = V.Zmes(p.Q[0], q.Q[0], w); a.Rychlost = math.dot(f.Rych, V.Rot(f.Q, new double3(1, 0, 0)));
             for (int i = 0; i < D.N; i++) { var o = a.TelOs(i); o.P = f.P + V.Rot(f.Q, p.Osi[i] + (q.Osi[i] - p.Osi[i]) * w); o.Q = V.Zmes(p.Q[1 + i], q.Q[1 + i], w); } for (int i = 0; i < D.Capov; i++) a.TelCap(i).Q = V.Zmes(p.Q[1 + D.N + i], q.Q[1 + D.N + i], w);
             for (int i = 0; i < D.Kolies; i++) { a.Natoc[i] = M(p.Natoc[i], q.Natoc[i]); a.Preklz[i] = s.Preklz[i]; a.Zataz[i] = (s.NaZemi >> i & 1) != 0 ? D.N0 : 0; } a.Kardan = M(p.Kardan, q.Kardan); a.Usad();
-            Vodic.Brzdi = s.Brzdi; var chce = s.Spiatocka ? Volic.R : Volic.A; if (Vodic.Prevodovka.Volba != chce) Vodic.Prevodovka.Zarad(chce); Vodic.Riadenie.Volant = s.Volant; Druhy.P = f.P; Druhy.Q = f.Q; Druhy.Rych = f.Rych; return true;
+            Vodic.Brzdi = s.Brzdi; Vodic.Svetla = s.Svetla; Vodic.Stierace = s.Stierace; var chce = s.Spiatocka ? Volic.R : Volic.A; if (Vodic.Prevodovka.Volba != chce) Vodic.Prevodovka.Zarad(chce); Vodic.Riadenie.Volant = s.Volant; Druhy.P = f.P; Druhy.Q = f.Q; Druhy.Rych = f.Rych; return true;
         }
     }
 }

@@ -50,7 +50,7 @@ Shader "Dolina/Priroda"
                 #if defined(_KAMEN) || defined(_STENA)
                 am += ODRAZ;
                 #endif
-                return half4(Von(c * (SLNKO * max(dot(n, _Slnko), 0.) * sl + am * (.62 + .38 * li)), i.hm), 1.);
+                return half4(Von(c * (SLNKO * max(dot(n, _Slnko), 0.) * sl + am * (.62 + .38 * li) + Svetla(i.w, n)), i.hm), 1.);
             }
             ENDHLSL
         }

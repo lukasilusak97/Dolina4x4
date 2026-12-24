@@ -16,8 +16,8 @@ namespace Dolina.Zvuk
             Miesac.Vymen(null, 800, null); v = vodic; var z = v.Zostava; var m = nahravky.Motor(z.Motor.Id); pohon = new Pohon(z); okolie = new Okolie(nahravky, Miesac, z); tah = 0; nabeh = -1; predtym = StavMotora.Zhasnuty; dlzka = Dlzka(z); v.Auto.VezmiZvuk(); Miesac.Vymen(m, z.Motor.Volnobeh, okolie.Slucky);
         }
         public void Dosadni(double g) => okolie.Dosadni(g);
-        /// d: vzdialenosť kamery od auta
-        public void Krok(double dt, double d)
+        /// d: vzdialenosť kamery od auta; vnutri: v kabíne je zvuk tlmený
+        public void Krok(double dt, double d, bool vnutri = false)
         {
             var a = v.Auto; var f = a.VezmiZvuk(); var m = v.Motor; var typ = v.Zostava.Motor; var p = v.Prevodovka;
             if (m.Stav == StavMotora.Zhasnuty) { if (predtym != StavMotora.Zhasnuty) { Miesac.Stis(nabeh); nabeh = -1; if (pohon.Bezi) { pohon.Stop(); Miesac.Zahraj(nahravky.Podla("stop-" + typ.Id), .9f); } } }
@@ -26,7 +26,7 @@ namespace Dolina.Zvuk
             tah += (V.Clamp(f.Cas > 0 ? f.Motor / f.Cas : 0, 0, 1) - tah) * (1 - Math.Exp(-dt / .5)); // regulátor rýchlosti ťah stále mení, zvuk dostane jeho pokojný priemer
             double kol = Math.Abs(a.OtackyMotora) * v.Zostava.Podvozok.Koleso / (cuva ? Prevodovka.Spiatocka : p.Rozsah); pohon.Krok(dt, kol * v.Zostava.Typ.Kardan, plyn ? .6 + .4 * tah : 0, plyn, p.Neutral, p.Pomaly, p.Volba == Volic.A && !cuva ? p.Stupen : 9);
             Miesac.Otacky = (float)pohon.Pocut; Miesac.Zataz = (float)pohon.Zataz; okolie.Krok(dt, a, f, v.Brzdi);
-            Zdialky(Miesac, dlzka, d);
+            Zdialky(Miesac, dlzka, d); if (vnutri) { Miesac.Dialka = 2400; Miesac.Vzdialenost *= .8f; }
         }
     }
 }

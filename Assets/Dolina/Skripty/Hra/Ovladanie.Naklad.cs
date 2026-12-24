@@ -41,7 +41,7 @@ namespace Dolina
         static void Nejde(Tlacidlo t) => t.Nejde = .45f;
 
         void OtvorNaklad() { if (Stoji && sklad != null) Naklad(true); else Nejde(tNaklad); }
-        public void Naklad(bool a) { if (naklad.gameObject.activeSelf == a) return; naklad.gameObject.SetActive(a); jazda.gameObject.SetActive(!a); if (a) UkazVeci(); NakladOtvoreny?.Invoke(a); }
+        public void Naklad(bool a) { if (naklad.gameObject.activeSelf == a) return; Prepni(null); naklad.gameObject.SetActive(a); jazda.gameObject.SetActive(!a); if (a) UkazVeci(); NakladOtvoreny?.Invoke(a); }
         /// Šírka panela v podiele obrazu; o jeho polovicu sa auto posunie, aby ho panel nezakryl.
         public float Zakryte => naklad.gameObject.activeSelf ? (naklad.sizeDelta.x + 12) / SirkaPlatna : 0;
 

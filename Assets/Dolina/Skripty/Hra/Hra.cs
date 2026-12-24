@@ -30,22 +30,28 @@ namespace Dolina
         public void Zapoj(Camera c)
         {
             Menu = new Menu(() => Vodic.Zostava, c) { Hraj = DoHry, Nova = NovaJazda, Zvuk = PrepniZvuk, Obraz = () => { Obrazok((obrazok + 1) % 3); PlayerPrefs.SetInt("obraz", obrazok); PlayerPrefs.Save(); }, Koniec = Skonci, Vymen = Vymen, Korba = NasadKorbu }; Menu.Zobraz(false); Menu.Spolu = Spolu = new Spolu(this);
-            Ovladanie = new Ovladanie(c) { Menu = DoMenu, Vymen = Vymen, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Zvuk = PrepniZvuk, Navijak = Zahakuj, Korba = NasadKorbu, ZmenaNakladu = () => { Naloz(); Zvuk?.Dosadni(.45); }, NakladOtvoreny = a => { if (a) Sledovacia.NaKorbu(); }, Svet = Kamera };
+            Ovladanie = new Ovladanie(c) { Menu = DoMenu, Vymen = Vymen, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Pohlad = () => Sledovacia.Vnutri = !Sledovacia.Vnutri, Vnutri = () => Sledovacia.Vnutri, Odtiahni = NaBenzinku, Navijak = Zahakuj, Korba = NasadKorbu, ZmenaNakladu = () => { Naloz(); Zvuk?.Dosadni(.45); }, NakladOtvoreny = a => { if (a) Sledovacia.NaKorbu(); }, Svet = Kamera }; Ovladanie.Miesta(Svet.Mapa);
         }
         void PrepniZvuk() { Ticho(!Ovladanie.Ticho); PlayerPrefs.SetInt("ticho", Ovladanie.Ticho ? 1 : 0); PlayerPrefs.Save(); }
 
         // ---- menu a jazda ----
         /// Hra sa zastaví a uloží, auto ostane stáť tam, kde je.
-        public void DoMenu() { Ovladanie.Naklad(false); Ovladanie.Zobraz(false); Menu.Zobraz(true); Ticho(Ovladanie.Ticho); Uloz(); Sledovacia.Menu(true); }
+        public void DoMenu() { Ovladanie.Naklad(false); Ovladanie.Mapa(false); Ovladanie.Zobraz(false); Menu.Zobraz(true); Ticho(Ovladanie.Ticho); Uloz(); Sledovacia.Menu(true); }
         public void DoHry() { rozohrana = true; Menu.Zobraz(false); Ovladanie.Zobraz(true); Ticho(Ovladanie.Ticho); Sledovacia.Menu(false); }
         /// Čistá dolina bez koľají, auto je znova na začiatku a bez nákladu.
-        void NovaJazda() { Svet.Kolaje.Vycisti(); Vodic.Zostava.Naklad.Vyloz(); Naloz(); NoveAuto(Vodic.Zostava.Podvozok.Id, StartX, StartZ, StartYaw); DoHry(); }
+        void NovaJazda() { Svet.Kolaje.Vycisti(); Vodic.Zostava.Naklad.Vyloz(); Naloz(); Vodic.Palivo = Vodic.Zostava.Typ.Nadrz; if (pamataj) foreach (var t in Katalog.Vozidla) PlayerPrefs.DeleteKey("palivo_" + t.Id); NoveAuto(Vodic.Zostava.Podvozok.Id, StartX, StartZ, StartYaw); DoHry(); }
         void Skonci() { Spolu.Odid(); Uloz(); Application.Quit(); }
-        void Spat() { if (!VMenu) { if (Ovladanie.Naklada) Ovladanie.Naklad(false); else DoMenu(); } else if (!Menu.Spat()) Skonci(); }
+        void Spat() { if (!VMenu) { if (Ovladanie.OtvorenaMapa) Ovladanie.Mapa(false); else if (Ovladanie.Naklada) Ovladanie.Naklad(false); else DoMenu(); } else if (!Menu.Spat()) Skonci(); }
         void Ticho(bool t) { Ovladanie.Ticho = t; if (Zvuk != null) Zvuk.Miesac.Hlasitost = t || VMenu ? 0 : 1; }
         public void NoveAuto(string id, double x, double z, double yaw)
         {
-            auto?.Dispose(); Vodic?.Dispose(); Vodic = new Vodic(Nalozene(id), Svet); Vodic.Postav(x, z, yaw); auto = new KresliAuto(Obraz.Zdroje, Vodic, Obraz.Koren); Sledovacia.Nove(Vodic); Ovladanie?.Auto(Vodic); Zvuk?.Auto(Vodic); Obraz.Presun();
+            UlozNaftu(); auto?.Dispose(); Vodic?.Dispose(); Vodic = new Vodic(Nalozene(id), Svet); if (pamataj) Vodic.Palivo = Math.Min(Vodic.Palivo, PlayerPrefs.GetFloat("palivo_" + id, 1e6f)); Vodic.Postav(x, z, yaw); auto = new KresliAuto(Obraz, Vodic); Sledovacia.Nove(Vodic); Ovladanie?.Auto(Vodic); Zvuk?.Auto(Vodic); Obraz.Presun();
+        }
+        void UlozNaftu() { if (Vodic != null && pamataj) PlayerPrefs.SetFloat("palivo_" + Vodic.Zostava.Podvozok.Id, (float)Vodic.Palivo); }
+        /// Auto bez nafty odtiahne k voľnému stojanu.
+        void NaBenzinku()
+        {
+            var b = Svet.Stavby.benzinka; var p = Svet.Stavby.pumpy[0]; double c = Math.Cos(b.ry), s = Math.Sin(b.ry); foreach (double w in new[] { -2.95, 2.95 }) { double x = p.x + s * w, z = p.z + c * w; if (Spolu.Duchovia.Any(d => d.Vidno && Math.Abs(d.Druhy.P.x - x) + Math.Abs(d.Druhy.P.z - z) < 9)) continue; Vodic.Postav(x, z, b.ry); Sledovacia.Nove(Vodic); Obraz.Presun(); return; }
         }
         /// Korba a náklad každého vozidla sa pamätajú zvlášť.
         Zostava Nalozene(string id) { var z = new Zostava(id, korba: pamataj ? PlayerPrefs.GetString("korba_" + id, null) : null); if (pamataj) z.Naklad.Uloz(PlayerPrefs.GetString("naklad_" + id, "").Split(',').Select(s => Array.Find(Naklad.Typy, t => t.Id == s)).Where(t => t != null)); return z; }
@@ -69,8 +75,11 @@ namespace Dolina
             if (VMenu) { if (Spolu.Bezi) Vodic.Krok(dt, default); Kresli(dt); Menu.Ukaz(rozohrana, StavZvuku, Obrazky[obrazok]); } else { var v = Umely ?? Ovladanie.Citaj(dt); if (VMenu) v = default; Krok(dt, v); Ovladanie.Ukaz(v, dt); }
             if (!Application.isEditor) Plynulost(Time.unscaledDeltaTime);
         }
-        public void Krok(float dt, Vstup v) { Vodic.Krok(dt, v); Kresli(dt); Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); Ovladanie?.PriSklade(Svet.Stavby.PriSklade(p.x, p.z)); Zvuk?.Krok(dt, Vector3.Distance(Kamera.transform.position, Prevod.P(p))); }
-        void Kresli(float dt) { Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform); Odsun(dt); auto.Svetla = Ovladanie != null && Ovladanie.Svetla; Obraz.Kresli(Kamera, dt); auto.Kresli(dt); Lano(); Spolu?.Kresli(dt); }
+        public void Krok(float dt, Vstup v) { Vodic.Krok(dt, v); Kresli(dt); Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); Ovladanie?.PriSklade(Svet.Stavby.PriSklade(p.x, p.z)); Ovladanie?.PriPumpe(Svet.Stavby.PriPumpe(p.x, p.z) != null); if (Ovladanie != null && Ovladanie.OtvorenaMapa) Ovladanie.UkazMapu(p.x, p.z, Sledovacia.Yaw(Vodic.Auto), Spolu.Duchovia.Where(d => d.Vidno).Select(d => (d.Druhy.P.x, d.Druhy.P.z, Spolu.Farby[d.Hrac.Miesto]))); Zvuk?.Krok(dt, Vector3.Distance(Kamera.transform.position, Prevod.P(p)), Zdnu); }
+        void Kresli(float dt) { Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform, auto.Oko); auto.Zdnu = Zdnu; Kamera.nearClipPlane = Zdnu ? .06f : .25f; Kamera.fieldOfView = Zdnu ? 64 : 52; Odsun(dt); Motor(); Vodic.Auto.Poloha(Vodic.Auto.Ram, out var stred, out _); Obraz.Vlnky.Stred(stred.x, stred.z); Obraz.Kresli(Kamera, dt); auto.Kresli(dt); Lano(); Spolu?.Kresli(dt); Obraz.Dokonci(dt); }
+        bool Zdnu => Sledovacia.Vnutri && !VMenu;
+        /// Dym z výfuku ide podľa tých istých otáčok a záťaže, ktoré je počuť.
+        void Motor() { var m = Vodic.Zostava.Motor; bool ide = Vodic.Jazdi; auto.Hybe = !VMenu || Spolu != null && Spolu.Bezi; auto.Otacky = Zvuk != null ? Zvuk.Otacky / m.Max : ide ? Math.Max(m.Volnobeh / m.Max, Vodic.Plyn ? .75 : 0) : 0; auto.Zataz = Zvuk?.Zataz ?? (ide && Vodic.Plyn ? .6 + .4 * Vodic.Auto.Tah : 0); }
 
         /// Posunie obraz doľava, aby auto nebolo za panelom s nákladom.
         void Odsun(float dt) { float c = VMenu ? -Menu.Zakryte : Ovladanie?.Zakryte ?? 0; if (posun == 0 && c == 0) return; posun = Mathf.MoveTowards(posun, c, dt * 1.5f); Kamera.ResetProjectionMatrix(); if (posun == 0) return; var m = Kamera.projectionMatrix; m.m02 += posun; Kamera.projectionMatrix = m; }
@@ -82,7 +91,7 @@ namespace Dolina
         {
             if (obrazok != 0 || (cas += dt) < 4) return; merane += dt; if (++snimok < 90) return; float p = merane / snimok; merane = 0; snimok = 0; if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a && p > 1 / 45f && a.renderScale > .55f) a.renderScale = Mathf.Max(.55f, a.renderScale * .88f);
         }
-        void Uloz() { if (Vodic == null || !pamataj) return; PlayerPrefs.SetString("auto", Vodic.Zostava.Podvozok.Id); if (!rozohrana) return; Kde(out var x, out var z, out var yaw); PlayerPrefs.SetFloat("x", (float)x); PlayerPrefs.SetFloat("z", (float)z); PlayerPrefs.SetFloat("yaw", (float)yaw); PlayerPrefs.Save(); }
+        void Uloz() { if (Vodic == null || !pamataj) return; PlayerPrefs.SetString("auto", Vodic.Zostava.Podvozok.Id); UlozNaftu(); if (!rozohrana) return; Kde(out var x, out var z, out var yaw); PlayerPrefs.SetFloat("x", (float)x); PlayerPrefs.SetFloat("z", (float)z); PlayerPrefs.SetFloat("yaw", (float)yaw); PlayerPrefs.Save(); }
 #if UNITY_STANDALONE && !UNITY_EDITOR
         /// Skúška zostavenej hry: Dolina.exe -snimka subor.png ju odfotí a skončí.
         System.Collections.IEnumerator Snimka(string kam) { for (int i = 0; i < 120; i++) yield return null; ScreenCapture.CaptureScreenshot(kam); for (int i = 0; i < 30; i++) yield return null; Application.Quit(); }

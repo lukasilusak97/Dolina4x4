@@ -24,8 +24,8 @@ namespace Dolina
             h = GetComponent<Hra>(); while (h.Vodic == null) yield return null; yield return null; zac = Time.realtimeSinceStartup; h.Spolu.Len = IPAddress.Loopback; h.Menu.Otvor("spolu"); bool zaloz = kto == "zaloz"; Application.targetFrameRate = 60;
             if (zaloz)
             {
-                yield return Cakaj(1); yield return Fot("hladanie"); h.Spolu.Zaloz(); yield return Cakaj(1); yield return Fot("caka"); h.DoHry(); yield return Cakaj(4, new Vstup { Plyn = true, Volant = .15 }); h.Ovladanie.Svetla = true; Stav();
-                for (int i = 0; i < 100 && !h.Spolu.Duchovia.Any(d => d.Vidno); i++) yield return Cakaj(.2f); yield return Cakaj(3); Stav(); yield return Fot("hra"); yield return Cakaj(4, new Vstup { Plyn = true }); Stav(); yield return Fot("jazda"); h.DoMenu(); h.Menu.Otvor("spolu"); yield return Cakaj(1); yield return Fot("menu"); h.DoHry(); yield return Cakaj(9); Stav(); yield return Fot("lano"); yield return Cakaj(3); h.Spolu.Odid(); Pis("odišiel"); yield return Cakaj(1);
+                yield return Cakaj(1); yield return Fot("hladanie"); h.Spolu.Zaloz(); yield return Cakaj(1); yield return Fot("caka"); h.DoHry(); yield return Cakaj(4, new Vstup { Plyn = true }); h.Vodic.Svetla = Svetlo.Stretavacie | Svetlo.Majak; Stav();
+                for (int i = 0; i < 100 && !h.Spolu.Duchovia.Any(d => d.Vidno); i++) yield return Cakaj(.2f); yield return Cakaj(3); Stav(); yield return Fot("hra"); yield return Cakaj(2.5f, new Vstup { Plyn = true }); Stav(); yield return Fot("jazda"); h.DoMenu(); h.Menu.Otvor("spolu"); yield return Cakaj(1); yield return Fot("menu"); h.DoHry(); yield return Cakaj(9); Stav(); yield return Fot("lano"); yield return Cakaj(3); h.Spolu.Odid(); Pis("odišiel"); yield return Cakaj(1);
             }
             else
             {

@@ -73,7 +73,7 @@ Shader "Dolina/Teren"
                 half ao = lerp(1., .62, les); half3 V = normalize(W - _Kam.xyz), rr = reflect(V, n); half li = slnko * i.f.y; if (li > .02 && dl < 45.) li *= Tien(Web(W));
                 half3 o = c.rgb * (SLNKO * max(dot(n, _Slnko), 0.) * li + (ZOblohy(n) + ODRAZ) * ao); half w = smoothstep(.6, .06, rough), Fr = .03 + .97 * pow(1. - saturate(dot(n, -V)), 5.);
                 if (w > .01) o += Nebo(normalize(half3(rr.x, abs(rr.y) + .02, rr.z))) * Fr * w * .8 + SLNKO * pow(max(dot(rr, _Slnko), 0.), lerp(40., 500., w)) * w * li * .6;
-                return half4(Von(o, i.hm), 1.);
+                o += c.rgb * Svetla(W, n); return half4(Von(o, i.hm), 1.);
             }
             ENDHLSL
         }

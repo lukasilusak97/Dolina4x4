@@ -42,10 +42,10 @@ namespace Dolina.Editor
                 case 330: Over($"zvuk sa mieša, prechodov {hra.Zvuk.Miesac.Prechodov}, otáčky {hra.Zvuk.Otacky:0}", hra.Zvuk.Miesac.Prechodov > 4 && hra.Zvuk.Otacky > 1000); break; case 340: Over($"volant doprava otočil auto o {(yaw0 - yaw) * 57.3:0} stupňov doprava", yaw0 - yaw > .2); Prst(2, null, new Vector2(80, 0), E); Prst(1, null, default, E); Prst(3, "brzda", default, B); break;
                 case 520: Over($"brzda zastavila, potom cúva {v.Auto.Rychlost * 3.6:0.0} km/h", v.Auto.Rychlost < .5); Prst(3, null, default, E); Tuk("L"); break;
                 case 530: Over("stupeň L", v.Prevodovka.Volba == Vozidla.Volic.L); Tuk("L2"); break;
-                case 540: Over("L+", v.Low == 1); Tuk("uzavierka"); break; case 545: Tuk("zvuk"); break;
-                case 550: Over("uzávierky", v.Uzavierky); Over("vypnutie zvuku", hra.Ovladanie.Ticho && hra.Zvuk.Miesac.Hlasitost == 0); Tuk("pohon2_0"); break;
-                case 560: Over("pohon všetkých kolies", v.Vsetky); Tuk("nakladiak"); break;
-                case 570: Tuk("8x8"); break;
+                case 540: Over("L+", v.Low == 1); Tuk("uzavierka"); break; case 545: Tuk("svetla"); break; case 547: Tuk("majak"); break;
+                case 550: Over("uzávierky", v.Uzavierky); Over("zapnutý len maják", v.Svetla == Vozidla.Svetlo.Majak); Tuk("pohon2_0"); break;
+                case 560: Over("pohon všetkých kolies", v.Vsetky); Tuk("stierace"); break; case 563: Over("stierače", v.Stierace == 1); Tuk("pohlad"); break; case 566: Over("pohľad z kabíny", hra.Sledovacia.Vnutri); Odfot("hranie-kabina"); Tuk("mapa"); break; case 569: Over("mapa", hra.Ovladanie.OtvorenaMapa); Odfot("hranie-mapa"); Tuk("mapa doliny"); break; case 572: Over("mapa zavretá", !hra.Ovladanie.OtvorenaMapa); Tuk("pohlad"); break; case 575: Tuk("nakladiak"); break;
+                case 580: Tuk("8x8"); break;
                 case 640: Over("výmena vozidla na " + v.Zostava.Podvozok.Id, v.Zostava.Podvozok.Id == "8x8"); hra.NoveAuto("8x8", x0, z0, yaw0); Tuk("motor"); break;
                 case 780: Over("motor beží po stlačení", v.Jazdi); Prst(4, "plyn", default, B); break;
                 case 1000: Over($"8x8 ide {v.Auto.Rychlost * 3.6:0} km/h", v.Auto.Rychlost > 2); Prst(4, null, default, E); Odfot("hranie"); break;
@@ -67,11 +67,13 @@ namespace Dolina.Editor
                 case 1840: v.Auto.Poloha(v.Auto.Ram, out var m1, out _); Over("návrat do menu, auto stojí na mieste", hra.VMenu && Math.Abs(m1.x - x0) < .5 && hra.Zvuk.Miesac.Hlasitost == 0); Tuk("menu vozidlo"); break;
                 case 1850: Tuk("menu 6x6g"); break; case 1870: Tuk("menu korba1"); break;
                 case 1880: Over("v menu vybraté 6x6g s valníkom", v.Zostava.Podvozok.Id == "6x6g" && v.Zostava.KorbaId == "valnik"); Odfot("hranie-menu"); Tuk("menu hotovo"); break;
-                case 1890: Tuk("menu nastavenia"); break; case 1900: Tuk("menu zvuk"); break; case 1910: Over("zvuk prepnutý v nastaveniach", !hra.Ovladanie.Ticho); Tuk("menu späť"); break;
+                case 1890: Tuk("menu nastavenia"); break; case 1900: Tuk("menu zvuk"); break; case 1905: Over("zvuk vypnutý v nastaveniach", hra.Ovladanie.Ticho); Tuk("menu zvuk"); break; case 1910: Over("zvuk znova zapnutý", !hra.Ovladanie.Ticho); Tuk("menu späť"); break;
                 case 1915: Tuk("menu spolu"); break; case 1918: Over("strana Hrať spolu hľadá hry", hra.Spolu.Hry.Count == 0 && !hra.Spolu.Bezi); Odfot("hranie-spolu"); Tuk("menu spolu späť"); break;
                 case 1922: Tuk("menu nová"); break;
                 case 1940: v.Auto.Poloha(v.Auto.Ram, out var m2, out _); Over("nová jazda začala na odpočívadle", !hra.VMenu && Math.Abs(m2.x + 670.8) < 1 && hra.Zvuk.Miesac.Hlasitost == 1); Prst(7, "plyn", default, B); break;
-                case 2150: Over($"6x6g ide {v.Auto.Rychlost * 3.6:0} km/h", v.Auto.Rychlost > 2); Prst(7, null, default, E); break;
+                case 2150: Over($"6x6g ide {v.Auto.Rychlost * 3.6:0} km/h", v.Auto.Rychlost > 2); Prst(7, null, default, E); v.Palivo = .01; break;
+                case 2154: Prst(7, "plyn", default, B); break; case 2160: Prst(7, null, default, E); v.Palivo = 0; break;
+                case 2166: Over("bez nafty motor zhasol a nenaštartuje", v.Motor.Stav == Vozidla.StavMotora.Zhasnuty && !v.Nastartuj()); break;
                 // to isté ovládačom
                 case 2170: ovladac = InputSystem.AddDevice<Gamepad>(); hra.NoveAuto("4x4", x0 = -670.8, z0 = 654.4, -.626f); break;
                 case 2175: Pad(new GamepadState { rightTrigger = 1 }); break;
@@ -79,7 +81,7 @@ namespace Dolina.Editor
                 case 2560: Over($"páčka otočila auto o {(yaw0 - yaw) * 57.3:0} stupňov doprava, s ľahkým plynom ide {v.Auto.Rychlost * 3.6:0} km/h", yaw0 - yaw > .2 && v.Auto.Rychlost < x1 && v.Auto.Rychlost > .5); Pad(new GamepadState { leftTrigger = 1 }); break;
                 case 2760: Over($"spúšť LT zastavila a cúva {v.Auto.Rychlost * 3.6:0.0} km/h", v.Auto.Rychlost < -.3); bok0 = hra.Sledovacia.Bok; Pad(new GamepadState { rightStick = new Vector2(1, 0) }); break;
                 case 2790: Over($"pravá páčka otočila pohľad o {(bok0 - hra.Sledovacia.Bok) * 57.3:0} stupňov", bok0 - hra.Sledovacia.Bok > .3); Pad(default); break;
-                case 2795: Stlac(GB.LeftShoulder); break; case 2800: Stlac(GB.LeftShoulder); break; case 2805: Over("LB dvakrát zaradí L", v.Prevodovka.Volba == Vozidla.Volic.L); Stlac(GB.DpadRight); break; case 2810: Over("krížik vpravo L+", v.Low == 1); Stlac(GB.DpadDown); break; case 2815: Over("krížik dole uzávierky", v.Uzavierky); Stlac(GB.DpadUp); break; case 2820: Over("krížik hore pohon všetkých", v.Vsetky); Stlac(GB.North); break; case 2825: Over("Y svetlá", hra.Ovladanie.Svetla); Stlac(GB.Select); break;
+                case 2795: Stlac(GB.LeftShoulder); break; case 2800: Stlac(GB.LeftShoulder); break; case 2805: Over("LB dvakrát zaradí L", v.Prevodovka.Volba == Vozidla.Volic.L); Stlac(GB.DpadRight); break; case 2810: Over("krížik vpravo L+", v.Low == 1); Stlac(GB.DpadDown); break; case 2815: Over("krížik dole uzávierky", v.Uzavierky); Stlac(GB.DpadUp); break; case 2820: Over("krížik hore pohon všetkých", v.Vsetky); Stlac(GB.North); break; case 2825: Over("Y svetlá", v.Svetla == Vozidla.Svetlo.Stretavacie); Stlac(GB.Select); break;
                 case 2830: Over("výber vozidla ovládačom, vybrané " + hra.Ovladanie.Vybrane, hra.Ovladanie.Vybrane == "4x4"); Stlac(GB.DpadRight); break; case 2835: Stlac(GB.South); break;
                 case 2840: Over("vybraté vozidlo " + v.Zostava.Podvozok.Id, v.Zostava.Podvozok.Id == "6x6g" && !hra.Ovladanie.Naklada); Stlac(GB.South); break;
                 case 2845: Over("A v sklade otvorí náklad", hra.Ovladanie.Naklada); Stlac(GB.DpadDown); break; case 2850: Debug.Log("SKUSKA vybrané " + hra.Ovladanie.Vybrane); Stlac(GB.East); break;
@@ -88,8 +90,12 @@ namespace Dolina.Editor
                 case 2880: Over("krížik v menu, vybrané " + hra.Menu.Vybrane, hra.Menu.Vybrane == "menu nastavenia"); Stlac(GB.South); break; case 2885: Stlac(GB.DpadDown); break; case 2890: Stlac(GB.DpadDown); break; case 2895: Stlac(GB.South); break; case 2900: Over("opis ovládača", hra.Menu.Vybrane == "menu ovládač späť"); Stlac(GB.East); break; case 2905: Over("B o stranu späť", hra.Menu.Vybrane == "menu zvuk"); Stlac(GB.East); break; case 2910: Stlac(GB.East); break;
                 case 2915: Over("B na hlavnej strane hru neukončí", hra.VMenu && hra.Menu.Vybrane == "menu hrať"); Stlac(GB.South); break;
                 case 2920: Over("A pokračuje v jazde a nič navyše nestlačí", !hra.VMenu && !hra.Ovladanie.Naklada); Tuk("menu"); break;
-                case 2925: Over("po dotyku sa vrátia tlačidlá", hra.VMenu && !Ovladac.Hra); break;
-                case 2930: Debug.Log($"SKUSKA hranie hotové, chýb {chyb}"); EditorUtility.audioMasterMute = false; SessionState.SetBool(Kluc, false); PlayerPrefs.DeleteAll(); EditorApplication.Exit(chyb == 0 ? 0 : 1); break;
+                case 2925: Over("po dotyku sa vrátia tlačidlá", hra.VMenu && !Ovladac.Hra); Tuk("menu hrať"); break;
+                // benzínka: odtiahnutie a tankovanie
+                case 2935: v.Palivo = 0; break; case 3050: Over("stojí bez nafty", v.BezNafty && Math.Abs(v.Auto.Rychlost) < .6); Tuk("odtiahnuť"); break;
+                case 3110: { v.Auto.Poloha(v.Auto.Ram, out var b0, out _); Over($"odtiahnuté k stojanu, stojí rovno {v.Auto.Vzpriamene:0.00}", hra.Svet.Stavby.PriPumpe(b0.x, b0.z) != null && v.Auto.Vzpriamene > .97); Odfot("hranie-benzinka"); Tuk("pumpa"); break; }
+                case 3120: InputSystem.RemoveDevice(ovladac); break; case 3300: Over($"tankuje sa, {v.Palivo:0} l", v.Palivo > 20 && v.Palivo < v.Zostava.Typ.Nadrz); break; case 3700: Over("plná nádrž", v.Palivo == v.Zostava.Typ.Nadrz); Prst(8, "plyn", default, B); break; case 3950: Over($"z benzínky odišiel, {v.Auto.Rychlost * 3.6:0} km/h, nafta {v.Palivo:0.00}", v.Auto.Rychlost > 2 && v.Palivo < v.Zostava.Typ.Nadrz); Prst(8, null, default, E); break;
+                case 3960: Debug.Log($"SKUSKA hranie hotové, chýb {chyb}"); EditorUtility.audioMasterMute = false; SessionState.SetBool(Kluc, false); PlayerPrefs.DeleteAll(); EditorApplication.Exit(chyb == 0 ? 0 : 1); break;
             }
         }
     }

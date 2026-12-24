@@ -36,7 +36,7 @@ namespace Dolina.Kreslenie
             for (int i = 0; i < Trsov; i++)
             {
                 double x = (ci + R()) * C, z = (cj + R()) * C, u = R(), vel = R(), w = R(), ot = R() * 6.28, q2 = R(), q3 = R(); svet.Teren.Zisti(x, z, out var s); double hum = s.Blato > .3 && s.Cesta < .15 ? Math.Max(0, 1 - Teren.Mokro(x, z) * 1.6) * .75 : 0, os = Math.Abs(s.Os); bool rut = os < 1.35 && os > .38;
-                double dn = (1 - s.Cesta * (rut ? 1 : .97)) * (1 - s.Skala) * (1 - .72 * s.Les) * (1 - .92 * Math.Min(1, s.Blato * 1.3)) + hum; if (u >= dn) continue; double h = svet.Teren.V(x, z); if (h <= svet.Voda.V(x, z) + .1) continue; // medzi koľajami trsy ostávajú
+                double dn = (1 - s.Cesta * (rut ? 1 : .97)) * (1 - s.Skala) * (1 - .72 * s.Les) * (1 - .92 * Math.Min(1, s.Blato * 1.3)) + hum; if (u >= dn || svet.Stavby.NaDlazbe(x, z)) continue; double h = svet.Teren.V(x, z); if (h <= svet.Voda.V(x, z) + .1) continue; // medzi koľajami trsy ostávajú
                 bool velky = s.Cesta < .2 && w > .86; float k = (float)((.30 + .40 * vel) * (velky ? 1.9 : 1) * (1 - .55 * s.Cesta)), stl = velky ? 2 + Mathf.Floor((float)q2 * 2) : Mathf.Floor((float)q2 * 2), t = (float)Math.Min(1, s.Les * .8 + q3 * .55), ca = Mathf.Cos((float)ot) * .75f * k, sa = Mathf.Sin((float)ot) * .75f * k;
                 var P = Prevod.P(x, h + Teren.Detail(x, z, s) + svet.Kolaje.V(x, z) - .03, z); lo = Mathf.Min(lo, P.y); hi = Mathf.Max(hi, P.y + 1); var F = new Color32(B((.66 + (.36 - .66) * t) / 2), B((.61 + (.45 - .61) * t) / 2), B((.52 + (.29 - .52) * t) / 2), B(s.Slnko));
                 for (int e = 0; e < 2; e++) { float dx = e == 0 ? ca : -sa, dz = e == 0 ? sa : ca; for (int q = 0; q < 4; q++) { int l = q & 1, y = q >> 1; float sg = l * 2 - 1; v[n++] = new Vrchol { P = P, F = F, Uv = new Vector2((stl + l) / 4, y), T = new Vector3(dx * sg, y * .9f * k, -dz * sg) }; } }
@@ -44,7 +44,7 @@ namespace Dolina.Kreslenie
             Posli(c.Trava, c.A, n, ci, cj, lo, hi); n = 0; lo = 1e9f; hi = -1e9f;
             for (int i = 0; i < Listia; i++)
             {
-                double x = (ci + R()) * C, z = (cj + R()) * C, u = R(), vel = R(), w = R(), ry = R() * 6.28; svet.Teren.Zisti(x, z, out var s); double p = Math.Min(1, s.Les * 1.5 + .06) * (1 - .45 * s.Cesta) * (1 - s.Blato) * (1 - s.Skala); if (u >= p || svet.Teren.V(x, z) <= svet.Voda.V(x, z) + .1) continue; const double e = .4;
+                double x = (ci + R()) * C, z = (cj + R()) * C, u = R(), vel = R(), w = R(), ry = R() * 6.28; svet.Teren.Zisti(x, z, out var s); double p = Math.Min(1, s.Les * 1.5 + .06) * (1 - .45 * s.Cesta) * (1 - s.Blato) * (1 - s.Skala); if (u >= p || svet.Stavby.NaDlazbe(x, z) || svet.Teren.V(x, z) <= svet.Voda.V(x, z) + .1) continue; const double e = .4;
                 var N1 = new Vector3(-(float)(svet.Zem(x + e, z) - svet.Zem(x - e, z)), 2 * (float)e, (float)(svet.Zem(x, z + e) - svet.Zem(x, z - e))).normalized; var Q = Quaternion.FromToRotation(Vector3.up, N1) * Prevod.Y(ry); float k = (float)(.8 + .8 * vel) / 2; var P = Prevod.P(x, svet.Zem(x, z) + .025, z); lo = Mathf.Min(lo, P.y - 1); hi = Mathf.Max(hi, P.y + 1); double t = .35 + .65 * w;
                 var F = new Color32(B((.80 + .65 * t) / 2), B((.95 + .01 * t) / 2), B((.72 - .20 * t) / 2), B(s.Slnko)); for (int q = 0; q < 4; q++) { int l = q & 1, y = q >> 1; v[n++] = new Vrchol { P = P, F = F, Uv = new Vector2(l, y), T = Q * new Vector3((l * 2 - 1) * k, 0, (y * 2 - 1) * k) }; }
             }

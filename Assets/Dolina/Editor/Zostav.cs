@@ -65,7 +65,7 @@ namespace Dolina.Editor
         static void PripravZdroje()
         {
             const string D = "Assets/Dolina/"; var z = AssetDatabase.LoadAssetAtPath<Zdroje>(D + "Resources/zdroje.asset"); if (z == null) { z = ScriptableObject.CreateInstance<Zdroje>(); AssetDatabase.CreateAsset(z, D + "Resources/zdroje.asset"); }
-            Shader S(string m) => AssetDatabase.LoadAssetAtPath<Shader>(D + "Shadery/" + m + ".shader"); z.Teren = S("Teren"); z.Telo = S("Telo"); z.Sklo = S("Sklo"); z.Priroda = S("Priroda"); z.Les = S("Les"); z.Trava = S("Trava"); z.Voda = S("Voda"); z.Obloha = S("Obloha"); z.Horizont = S("Horizont");
+            Shader S(string m) => AssetDatabase.LoadAssetAtPath<Shader>(D + "Shadery/" + m + ".shader"); z.Teren = S("Teren"); z.Telo = S("Telo"); z.Sklo = S("Sklo"); z.Priroda = S("Priroda"); z.Les = S("Les"); z.Trava = S("Trava"); z.Voda = S("Voda"); z.Obloha = S("Obloha"); z.Horizont = S("Horizont"); z.Castice = S("Castice"); z.Ziara = S("Ziara");
             z.Povrchy = AssetDatabase.LoadAssetAtPath<Texture2DArray>(D + "Textury/povrchy.png"); z.Laky = AssetDatabase.LoadAssetAtPath<Texture2DArray>(D + "Textury/laky.png"); z.Obrazky = Directory.GetFiles(D + "Textury", "*.png").OrderBy(f => f, StringComparer.Ordinal).Select(f => AssetDatabase.LoadAssetAtPath<Texture2D>(f.Replace('\\', '/'))).Where(o => o != null).ToArray();
             z.Modely = Directory.GetFiles(D + "Modely", "*.dmodel").OrderBy(f => f, StringComparer.Ordinal).Select(f => AssetDatabase.LoadAssetAtPath<GameObject>(f.Replace('\\', '/')).GetComponent<Model>()).ToArray(); EditorUtility.SetDirty(z); Debug.Log($"DOLINA zdroje: obrázkov {z.Obrazky.Length}, modelov {z.Modely.Length}, povrchov {z.Povrchy?.depth}, lakov {z.Laky?.depth}");
         }

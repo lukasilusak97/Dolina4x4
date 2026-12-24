@@ -13,7 +13,7 @@ namespace Dolina.Vozidla
     public class TypVozidla
     {
         public string Id, Nazov, Motor; public double Kardan, Drzi = .87, Radenie, Vyfuk; public double[] Stupne; public bool VzduchoveBrzdy, SamostatnyNavijak; public Vybava Awd, Uzavierky = Vybava.Volba;
-        public double V4H, V4L, Zrychlenie; // m/s a m/s2
+        public double V4H, V4L, Zrychlenie, Nadrz; // m/s, m/s2 a litre
     }
 
     /// Zoznamy motorov a vozidiel. Nový motor alebo vozidlo je jeden zápis.
@@ -28,10 +28,10 @@ namespace Dolina.Vozidla
         };
         public static readonly TypVozidla[] Vozidla =
         {
-            new() { Id = "4x4", Nazov = "4×4 terénne", Motor = "diesel-vozik", Kardan = 1200, Stupne = new[] { .5, 1 }, Radenie = .5, Vyfuk = 2.6, Awd = Vybava.Volba, V4H = 12.5, V4L = 4.2, Zrychlenie = 3.6 },
-            new() { Id = "6x6g", Nazov = "6×6 terénne", Motor = "diesel-vozik", Drzi = .78, Kardan = 1050, Stupne = new[] { .5, 1 }, Radenie = .55, Vyfuk = 2.8, Awd = Vybava.Stale, V4H = 12.5, V4L = 4.2, Zrychlenie = 3.6 },
-            new() { Id = "6x6", Nazov = "6×6 nákladiak", Motor = "diesel-r6", Kardan = 740, Stupne = new[] { .48, 1 }, Radenie = .7, Vyfuk = 1.9, VzduchoveBrzdy = true, Awd = Vybava.Volba, V4H = 11.5, V4L = 3.8, Zrychlenie = 2.4 },
-            new() { Id = "8x8", Nazov = "8×8 nákladiak", Motor = "diesel-r6", Drzi = .84, Kardan = 740, Stupne = new[] { .48, 1 }, Radenie = .8, Vyfuk = 1.9, VzduchoveBrzdy = true, Awd = Vybava.Stale, V4H = 11.5, V4L = 3.8, Zrychlenie = 2.4 }
+            new() { Id = "4x4", Nazov = "4×4 terénne", Motor = "diesel-vozik", Kardan = 1200, Stupne = new[] { .5, 1 }, Radenie = .5, Vyfuk = 2.6, Awd = Vybava.Volba, V4H = 12.5, V4L = 4.2, Zrychlenie = 3.6, Nadrz = 70 },
+            new() { Id = "6x6g", Nazov = "6×6 terénne", Motor = "diesel-vozik", Drzi = .78, Kardan = 1050, Stupne = new[] { .5, 1 }, Radenie = .55, Vyfuk = 2.8, Awd = Vybava.Stale, V4H = 12.5, V4L = 4.2, Zrychlenie = 3.6, Nadrz = 90 },
+            new() { Id = "6x6", Nazov = "6×6 nákladiak", Motor = "diesel-r6", Kardan = 740, Stupne = new[] { .48, 1 }, Radenie = .7, Vyfuk = 1.9, VzduchoveBrzdy = true, Awd = Vybava.Volba, V4H = 11.5, V4L = 3.8, Zrychlenie = 2.4, Nadrz = 200 },
+            new() { Id = "8x8", Nazov = "8×8 nákladiak", Motor = "diesel-r6", Drzi = .84, Kardan = 740, Stupne = new[] { .48, 1 }, Radenie = .8, Vyfuk = 1.9, VzduchoveBrzdy = true, Awd = Vybava.Stale, V4H = 11.5, V4L = 3.8, Zrychlenie = 2.4, Nadrz = 300 }
         };
         public static TypMotora Motor(string id) => Motory.First(m => m.Id == id);
         public static TypVozidla Vozidlo(string id) => Vozidla.First(v => v.Id == id);
