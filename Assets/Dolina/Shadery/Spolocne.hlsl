@@ -42,6 +42,11 @@ half3 Krivka(half3 c)
 }
 half3 Von(half3 c, half4 hmla) { return FastSRGBToLinear(lerp(FastLinearToSRGB(Krivka(c)), hmla.rgb, hmla.a)); }
 
+// okolie, ktoré sa v skle a zrkadle odráža: zem, nerovný okraj lesa a nad ním obloha
+half3 Odraz(float3 r)
+{
+    float2 s = r.xz / max(length(r.xz), .01); float les = .10 + .16 * SumL(s * 22.) + .06 * SumL(s * 90.); half3 z = lerp(half3(.045, .038, .026), half3(.020, .026, .017), smoothstep(-.12, .02, r.y)); return lerp(z, Nebo(float3(r.x, max(r.y, .02), r.z)), smoothstep(les - .03, les + .03, r.y));
+}
 // blato na aute: d je množstvo v danej výške, von farba, tenký povlak a hrubá vrstva
 float BlatoVo(float y, float4 a, float4 b, float4 p) { float f = clamp((y - p.w) / p.x, 0., .999) * 7.; float h[8] = { a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w }; int k = (int)f; return lerp(h[k], h[min(k + 1, 7)], frac(f)); }
 void Blato(float3 lp, float d, float vlhko, out half3 c, out float film, out float vrstva)

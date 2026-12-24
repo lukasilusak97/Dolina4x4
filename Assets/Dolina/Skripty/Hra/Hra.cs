@@ -64,7 +64,7 @@ namespace Dolina
         void Update() => Krok(Mathf.Min(Time.deltaTime, .1f));
         public void Krok(float dt)
         {
-            if (Vodic == null) return; if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true) Spat(); // na Androide je to tlačidlo Späť
+            if (Vodic == null) return; Ovladac.Krok(dt, VMenu || Ovladanie.Naklada); if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true && Ovladac.G?.buttonEast.isPressed != true) Spat(); // na Androide je to tlačidlo Späť; niektoré ovládače ho posielajú spolu s B
             if (VMenu) Menu.Citaj(); Spolu.Krok(); // v spoločnej hre svet beží, aj keď je hráč v menu
             if (VMenu) { if (Spolu.Bezi) Vodic.Krok(dt, default); Kresli(dt); Menu.Ukaz(rozohrana, StavZvuku, Obrazky[obrazok]); } else { var v = Umely ?? Ovladanie.Citaj(dt); if (VMenu) v = default; Krok(dt, v); Ovladanie.Ukaz(v, dt); }
             if (!Application.isEditor) Plynulost(Time.unscaledDeltaTime);
@@ -86,7 +86,7 @@ namespace Dolina
 #if UNITY_STANDALONE && !UNITY_EDITOR
         /// Skúška zostavenej hry: Dolina.exe -snimka subor.png ju odfotí a skončí.
         System.Collections.IEnumerator Snimka(string kam) { for (int i = 0; i < 120; i++) yield return null; ScreenCapture.CaptureScreenshot(kam); for (int i = 0; i < 30; i++) yield return null; Application.Quit(); }
-        void OnEnable() { SkuskaSpolu.Skus(gameObject); SkuskaZvuku.Skus(gameObject); var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-snimka"); if (i > 0) StartCoroutine(Snimka(a[i + 1])); }
+        void OnEnable() { SkuskaSpolu.Skus(gameObject); SkuskaZvuku.Skus(gameObject); SkuskaOvladaca.Skus(gameObject); var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-snimka"); if (i > 0) StartCoroutine(Snimka(a[i + 1])); }
 #endif
         void OnApplicationPause(bool p) { if (p) Uloz(); }
         void OnApplicationQuit() => Uloz();

@@ -43,7 +43,7 @@ namespace Dolina
         }
         public Vstup Citaj(float dt)
         {
-            prsty.Citaj(); bool g = false, b = false, nav = false; float ciel = 0; bool vol = false; Prsty.Prst k1 = default; int kamier = 0; float zoom = 0; var zive = new HashSet<int>(); if (zabudni) { zabudni = false; drzi.Clear(); foreach (var p in prsty.Vsetky) drzi[p.Id] = "nič"; }
+            prsty.Citaj(); bool g = false, b = false, nav = false; float ciel = 0; bool vol = false; Prsty.Prst k1 = default; int kamier = 0; float zoom = 0; var zive = new HashSet<int>(); TlacidlaOvladaca(dt, !zabudni); if (zabudni) { zabudni = false; drzi.Clear(); foreach (var p in prsty.Vsetky) drzi[p.Id] = "nič"; }
             foreach (var p in prsty.Vsetky)
             {
                 zive.Add(p.Id); if (p.Novy || !drzi.ContainsKey(p.Id)) drzi[p.Id] = Kam(p.P); var kde = drzi[p.Id]; if (kde == "plyn" || kde == "brzda") { if (V(plyn, p.P, 5)) drzi[p.Id] = kde = "plyn"; else if (V(brzda, p.P, 5)) drzi[p.Id] = kde = "brzda"; } // prst môže prejsť z pedála na pedál
@@ -53,7 +53,8 @@ namespace Dolina
             if (kamier == 1) Otoc?.Invoke(k1.D / mierka.scaleFactor); else if (kamier > 1 && zoomPred > 0 && zoom > 0) Priblizenie?.Invoke(zoomPred / zoom); zoomPred = kamier > 1 ? zoom : 0;
             var m = Mouse.current; if (m != null) { float s = m.scroll.ReadValue().y; if (s != 0) Priblizenie?.Invoke(s > 0 ? .9f : 1.1f); }
             var kb = Keyboard.current; float kl = 0; if (kb != null) { if (kb.wKey.isPressed || kb.upArrowKey.isPressed) g = true; if (kb.sKey.isPressed || kb.downArrowKey.isPressed || kb.spaceKey.isPressed) b = true; if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) kl--; if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) kl++; }
-            if (vol) zatoc = ciel; else zatoc = Mathf.MoveTowards(zatoc, kl, dt * (kl != 0 ? 3 : 8)); float a = Mathf.Abs(zatoc); return new Vstup { Volant = a < .08f ? 0 : Math.Sign(zatoc) * (a - .08f) / .92f, Plyn = g, Brzda = b, Navijaj = nav };
+            float sila = 1, silaB = 1; if (Ovladac.Hra) { float t = Ovladac.Plyn, z = Ovladac.Brzda; if (t > 0 && !g) { g = true; sila = t; } if (z > 0 && !b) { b = true; silaB = z; } if (v.Auto.Lano != null && Panely == null && Ovladac.G.buttonSouth.isPressed) nav = true; }
+            if (vol) zatoc = ciel; else if (Ovladac.Hra && kl == 0) zatoc = Ovladac.Volant; else zatoc = Mathf.MoveTowards(zatoc, kl, dt * (kl != 0 ? 3 : 8)); float a = Mathf.Abs(zatoc); return new Vstup { Volant = !vol && Ovladac.Hra ? zatoc : a < .08f ? 0 : Math.Sign(zatoc) * (a - .08f) / .92f, Plyn = g, Brzda = b, Navijaj = nav, SilaPlynu = sila, SilaBrzdy = silaB };
         }
 
         public void Ukaz(Vstup s, float dt)

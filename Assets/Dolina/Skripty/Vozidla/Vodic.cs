@@ -3,7 +3,7 @@ using System;
 namespace Dolina.Vozidla
 {
     /// Čo práve drží hráč.
-    public struct Vstup { public double Volant; public bool Plyn, Brzda, Navijaj; }
+    public struct Vstup { public double Volant; public bool Plyn, Brzda, Navijaj; public double SilaPlynu, SilaBrzdy; } // sila pedálu od 0 do 1, 0 je neuvedená a znamená plnú
 
     /// Jazda jedného auta: z ovládania hráča, motora a prevodovky spraví povely pre fyziku. Nič nekreslí, preto sa dá skúšať aj bez obrazu.
     public class Vodic : IDisposable
@@ -28,12 +28,13 @@ namespace Dolina.Vozidla
         public void Krok(double dt, Vstup v)
         {
             Plyn = v.Plyn; Volant += (v.Volant - Volant) * Math.Min(1, dt * 7); bool ide = Motor.Krok(dt), g = ide && v.Plyn, b = Brzdi = v.Brzda; double r = Auto.Rychlost; var t = Zostava.Typ; var G = Prevodovka.Volba; if (v.Plyn && !plynPredtym) Motor.Nastartuj(Zostava.Motor); plynPredtym = v.Plyn; // nové stlačenie plynu naštartuje, ťah príde, až keď motor beží
-            Prevodovka.Krok(dt, t, Vsetky && t.Awd == Vybava.Volba, Low, Auto.OtackyMotora * Zostava.Podvozok.Koleso, r, Auto.Tah, g, Zostava.Podvozok.Nakladiak ? .5 : .35); double top = Prevodovka.Max;
+            Prevodovka.Krok(dt, t, Vsetky && t.Awd == Vybava.Volba, Low, Auto.OtackyMotora * Zostava.Podvozok.Koleso, r, Auto.Tah, g, Zostava.Podvozok.Nakladiak ? .5 : .35); double top = Prevodovka.Max, sp = v.SilaPlynu > 0 ? v.SilaPlynu : 1, sb = v.SilaBrzdy > 0 ? v.SilaBrzdy : 1, brz = 9 * sb * dt; // čiastočný plyn drží pomalšiu jazdu, ťah auta neuberá
+            double Vzad(double s) => Math.Max(s < 1 ? Math.Min(-Prevodovka.Spiatocka * s, Rychlost + 1.5 * dt) : -Prevodovka.Spiatocka, Rychlost - 2.4 * dt);
             if (G == Volic.N) Rychlost = r; // motor je odpojený, brzda ide priamo na kolesá
-            else if (G == Volic.R && g) Rychlost = Rychlost > 0 ? Math.Max(0, Rychlost - 9 * dt) : Math.Max(-Prevodovka.Spiatocka, Rychlost - 2.4 * dt);
-            else if ((G != Volic.A || !ide) && b) Rychlost = Rychlost > 0 ? Math.Max(0, Math.Min(Rychlost, Math.Max(r, 0) + 1) - 9 * dt) : Math.Min(0, Math.Max(Rychlost, Math.Min(r, 0) - 1) + 9 * dt); // v R, L a H brzda len brzdí
-            else if (g) Rychlost = Rychlost < 0 ? Math.Min(0, Rychlost + 9 * dt) : Math.Min(Math.Min(top, Rychlost + (G == Volic.L ? 2.2 : t.Zrychlenie) * dt), Math.Max(r, 0) + 4.5);
-            else if (b) Rychlost = Rychlost > .3 ? Math.Max(0, Math.Min(Rychlost, Math.Max(r, 0) + 1) - 9 * dt) : Math.Max(-Prevodovka.Spiatocka, Rychlost - 2.4 * dt); // v A sa po zastavení brzdou cúva
+            else if (G == Volic.R && g) Rychlost = Rychlost > 0 ? Math.Max(0, Rychlost - 9 * dt) : Vzad(sp);
+            else if ((G != Volic.A || !ide) && b) Rychlost = Rychlost > 0 ? Math.Max(0, Math.Min(Rychlost, Math.Max(r, 0) + 1) - brz) : Math.Min(0, Math.Max(Rychlost, Math.Min(r, 0) - 1) + brz); // v R, L a H brzda len brzdí
+            else if (g) Rychlost = Rychlost < 0 ? Math.Min(0, Rychlost + 9 * dt) : Math.Min(Math.Min(sp < 1 ? Math.Max(top * sp, Rychlost - 1.5 * dt) : top, Rychlost + (G == Volic.L ? 2.2 : t.Zrychlenie) * dt), Math.Max(r, 0) + 4.5);
+            else if (b) Rychlost = Rychlost > .3 ? Math.Max(0, Math.Min(Rychlost, Math.Max(r, 0) + 1) - brz) : Vzad(sb); // v A sa po zastavení brzdou cúva
             else Rychlost = Math.Abs(r) < .15 || Auto.Drzi > 0 ? 0 : r;
             bool dobieha = !g && !b, navija = v.Navijaj && Auto.Lano != null && (ide || t.SamostatnyNavijak); if (Auto.Lano != null) Auto.Lano.Taha = navija;
             if (navija && ide && dobieha && G != Volic.N) { Rychlost = Auto.Lano.Vpredu ? .7 : -.7; dobieha = false; } // pri navíjaní sa kolesá pomaly točia spolu s autom

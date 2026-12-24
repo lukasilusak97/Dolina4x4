@@ -83,8 +83,9 @@ Shader "Dolina/Telo"
                     Blato(i.lp, d, _BlatoP.z, mc, film, gd); c = lerp(lerp(c, mc * 1.15, film * .75), mc, gd); M *= (1. - gd) * (1. - film * .6);
                 }
                 #endif
+                half zrkadlo = i.d.x < -.5 && i.d.z > .5 && M > .05; if (zrkadlo > .5) { c *= .06; M = 0.; } // spätné zrkadlo: samo tmavé, ukáže len okolie
                 half3 rr = reflect(V, n); half li = i.d.w * Tien(Web(i.w)); half3 o = c * (SLNKO * max(dot(n, _Slnko), 0.) * li * (1. - M * .5) + (ZOblohy(n) + lerp(half3(.05, .045, .035), half3(.17, .19, .20), n.y * .5 + .5)) * (1. - M * .5));
-                o += Nebo(normalize(half3(rr.x, max(rr.y, .02), rr.z))) * smoothstep(-.35, .25, rr.y) * (M * c * .5 + M * .03) + SLNKO * pow(max(dot(rr, _Slnko), 0.), 40.) * M * .25 * li + i.z; return half4(Von(o, i.hm), 1.);
+                o += Nebo(normalize(half3(rr.x, max(rr.y, .02), rr.z))) * smoothstep(-.35, .25, rr.y) * (M * c * .5 + M * .03) + SLNKO * pow(max(dot(rr, _Slnko), 0.), 40.) * M * .25 * li + i.z + zrkadlo * Odraz(rr) * .8; return half4(Von(o, i.hm), 1.);
             }
             ENDHLSL
         }

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Dolina
 {
     /// Spoločný základ obrazoviek: plátno, tlačidlá a stavebné kusy. Rozmery sú v bodoch nezávislých od hustoty displeja.
-    public abstract class Obrazovka
+    public abstract partial class Obrazovka
     {
         protected static readonly Color Biela = new Color32(244, 241, 232, 255), Panel = new Color32(24, 23, 18, 184), Zvyraz = new Color32(255, 90, 43, 255), Tmava = new Color32(25, 24, 19, 255), Slaba = new(244 / 255f, 241 / 255f, 232 / 255f, .14f);
         protected class Tlacidlo { public RectTransform R; public Image Pozadie; public Graphic Znak; public Action Stlac; public float Okraj = 6, Nejde; }
@@ -36,6 +36,7 @@ namespace Dolina
         protected RawImage Ikona(RectTransform rodic, string meno, float w, Color c) { var r = Novy(meno, rodic, .5f, .5f, 0, 0, w, w); var i = r.gameObject.AddComponent<RawImage>(); i.texture = Obr(meno); i.color = c; i.raycastTarget = false; return i; }
         protected Texture2D Obr(string m) { if (!ikony.TryGetValue(m, out var t)) ikony[m] = t = Resources.Load<Texture2D>("ikony/" + m); return t; }
         protected Text Pis(RectTransform r, string s, int velkost, TextAnchor kde) { var t = r.gameObject.AddComponent<Text>(); t.font = pismo; t.text = s; t.fontSize = velkost; t.fontStyle = FontStyle.Bold; t.alignment = kde; t.color = Biela; t.raycastTarget = false; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; return t; }
-        static Sprite Zaoblenie() { const int N = 64; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; var p = new Color32[N * N]; for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) p[j * N + i] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(32 - Mathf.Sqrt((i - 31.5f) * (i - 31.5f) + (j - 31.5f) * (j - 31.5f))) * 255)); t.SetPixels32(p); t.Apply(); return Sprite.Create(t, new Rect(0, 0, N, N), Vector2.one / 2, 100, 0, SpriteMeshType.FullRect, Vector4.one * 31.5f); }
+        /// vnutro: polomer diery, pri 0 je kus plný
+        static Sprite Zaoblenie(float vnutro = 0) { const int N = 64; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; var p = new Color32[N * N]; for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { float d = Mathf.Sqrt((i - 31.5f) * (i - 31.5f) + (j - 31.5f) * (j - 31.5f)); p[j * N + i] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(32 - d) * (vnutro > 0 ? Mathf.Clamp01(d - vnutro) : 1) * 255)); } t.SetPixels32(p); t.Apply(); return Sprite.Create(t, new Rect(0, 0, N, N), Vector2.one / 2, 100, 0, SpriteMeshType.FullRect, Vector4.one * 31.5f); }
     }
 }
