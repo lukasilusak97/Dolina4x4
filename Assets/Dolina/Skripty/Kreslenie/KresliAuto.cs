@@ -17,20 +17,31 @@ namespace Dolina.Kreslenie
         public bool Svetla;
 
         /// Materiál pre auto alebo stavbu; obr je meno obrázka alebo nič.
-        public static Material Telo(Zdroje z, string obr = "") { var m = new Material(z.Telo); m.SetTexture("_Laky", z.Laky); if (!string.IsNullOrEmpty(obr)) { m.EnableKeyword("_OBR"); m.SetTexture("_Obr", z.Obrazok(obr)); } m.SetVectorArray("_Ziara", new Vector4[8]); return m; }
+        public static Material Telo(Zdroje z, string obr = "", bool vyrez = false) { var m = new Material(z.Telo); m.SetTexture("_Laky", z.Laky); if (!string.IsNullOrEmpty(obr)) { m.EnableKeyword("_OBR"); m.SetTexture("_Obr", z.Obrazok(obr)); if (vyrez) m.EnableKeyword("_VYREZ"); } m.SetVectorArray("_Ziara", new Vector4[8]); return m; }
 
         public KresliAuto(Zdroje z, Vodic vodic, Transform rodic)
         {
             v = vodic; auto = v.Auto; D = auto.D; K = D.K; Spina = new Spina(D); model = UnityEngine.Object.Instantiate(z.Model(D.Id), rodic); foreach (var u in model.Uzly) { uzly[u.name] = u; pokoj[u] = u.localRotation; }
             var podla = new Dictionary<string, Material>(); pneu = new MeshRenderer[D.Kolies]; var sklo = new Material(z.Sklo); maty.Add(sklo);
-            Material Mat(string typ, string obr) { if (typ == "sklo") return sklo; string k = typ == "pneu" ? "pneu" : obr; if (podla.TryGetValue(k, out var m)) return m; podla[k] = m = Telo(z, typ == "pneu" ? "" : obr); m.EnableKeyword("_BLATO"); if (typ == "pneu") m.EnableKeyword("_PNEU"); maty.Add(m); return m; }
+            mat = (typ, obr, vyrez) => { if (typ == "sklo") return sklo; string k = typ == "pneu" ? "pneu" : obr; if (podla.TryGetValue(k, out var m)) return m; podla[k] = m = Telo(z, typ == "pneu" ? "" : obr, vyrez); m.EnableKeyword("_BLATO"); if (typ == "pneu") m.EnableKeyword("_PNEU"); maty.Add(m); return m; };
             foreach (var s in model.Siete)
             {
-                s.Kresli.sharedMaterial = Mat(s.Typ, s.Obr); s.Kresli.shadowCastingMode = s.Drobne || s.Typ == "sklo" ? ShadowCastingMode.Off : ShadowCastingMode.On; if (s.Meno.StartsWith("korba_")) s.Kresli.gameObject.SetActive(v.Zostava.Korba != null && s.Meno == "korba_" + v.Zostava.Korba.id);
+                s.Kresli.sharedMaterial = mat(s.Typ, s.Obr, s.Priehladne); s.Kresli.shadowCastingMode = s.Drobne || s.Typ == "sklo" ? ShadowCastingMode.Off : ShadowCastingMode.On;
                 if (s.Typ == "pneu") { string n = s.Kresli.transform.parent.name; pneu[(n[6] - '0') * 2 + n[7] - '0'] = s.Kresli; }
             }
             mPruz = Telo(z); mPruz.EnableKeyword("_BLATO"); mPruz.EnableKeyword("_PRUZINA"); mPruz.SetColor("_Farba", new Color(.722f, .227f, .110f)); maty.Add(mPruz); zavit = Zavit(); pruziny = new MaterialPropertyBlock[D.Kolies]; for (int i = 0; i < pruziny.Length; i++) pruziny[i] = new(); rpPruz = new RenderParams(mPruz) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On };
-            vnut = new double[D.Kolies]; stabilUhol = new double[D.Kolies];
+            vnut = new double[D.Kolies]; stabilUhol = new double[D.Kolies]; balenia = z.Model("naklad"); Naloz();
+        }
+        readonly Func<string, string, bool, Material> mat; readonly Model balenia; readonly List<GameObject> naklad = new();
+        /// Ukáže korbu a náklad podľa zostavy. Každý druh materiálu má jednu sieť, ktorú zdieľajú všetky kusy.
+        public void Naloz()
+        {
+            foreach (var s in model.Siete) if (s.Meno.StartsWith("korba_")) s.Kresli.gameObject.SetActive(s.Meno == "korba_" + v.Zostava.KorbaId); foreach (var o in naklad) Znic(o); naklad.Clear();
+            foreach (var u in v.Zostava.Naklad.Rozloz()) foreach (var s in balenia.Siete)
+            {
+                if (s.Meno != u.Typ.Id) continue; var o = new GameObject("náklad " + s.Meno); naklad.Add(o); o.transform.SetParent(uzly["ram"], false); o.transform.localPosition = Prevod.P(u.X + D.Predok * K, u.Y + .004, 0); o.transform.localScale = Vector3.one * (float)u.Mierka;
+                o.AddComponent<MeshFilter>().sharedMesh = s.Tvar; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = mat(s.Typ, s.Obr, s.Priehladne); r.shadowCastingMode = s.Priehladne ? ShadowCastingMode.Off : ShadowCastingMode.On; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
         }
         static void Znic(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
         public void Dispose() { Znic(model.gameObject); foreach (var m in maty) Znic(m); Znic(zavit); }

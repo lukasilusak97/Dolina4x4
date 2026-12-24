@@ -50,14 +50,18 @@ namespace Dolina.Vozidla
     /// Z čoho je auto poskladané: podvozok s výbavou, motor a korba. Každá časť sa dá vymeniť zvlášť.
     public class Zostava
     {
-        public readonly Podvozok Podvozok; public readonly TypVozidla Typ; public readonly Rozmery Rozmery; public TypMotora Motor; public Rozmery.Korba Korba; // Korba null: bez korby
+        public readonly Podvozok Podvozok; public readonly TypVozidla Typ; public readonly Rozmery Rozmery; public TypMotora Motor; public Rozmery.Korba Korba { get; private set; } public readonly Naklad Naklad; // Korba null: bez korby
         public Zostava(string vozidlo, string motor = null, string korba = null)
         {
             Podvozok = Podvozok.Podla(vozidlo); Typ = Katalog.Vozidlo(vozidlo); Rozmery = Rozmery.Nacitaj(vozidlo); Motor = Katalog.Motor(motor ?? Typ.Motor);
-            Korba = korba == "bez" ? null : Rozmery.korby.FirstOrDefault(k => k.id == korba) ?? Rozmery.korby[0];
+            Naklad = new Naklad(this); NasadKorbu(korba);
         }
+        public string KorbaId => Korba?.id ?? "bez";
+        /// Nasadí korbu a prenesie na ňu náklad, ktorý sa zmestí. Neznáma korba znamená základnú.
+        public void NasadKorbu(string id) { Korba = id == "bez" ? null : Rozmery.korby.FirstOrDefault(k => k.id == id) ?? Rozmery.korby[0]; Naklad.Uloz(Naklad.Veci); }
         public List<Kvader> Kabina => Rozmery.trup.Select(t => new Kvader { X0 = t.h[0], X1 = t.h[1], Y0 = t.h[2], Y1 = t.h[3], W = t.h[4], WHore = t.h[5] }).ToList();
-        public List<Kvader> Telesa => Korba == null ? new() : Korba.telesa.Select(t => new Kvader { X0 = t.h[0], X1 = t.h[1], Y0 = t.h[2], Y1 = t.h[3], W = t.h[4], WHore = t.h[4], Kg = t.h[5] }).ToList();
+        public List<Kvader> Telesa => Korba == null ? new() : Korba.telesa.Select(t => new Kvader { X0 = t.h[0], X1 = t.h[1], Y0 = t.h[2], Y1 = t.h[3], W = t.h[4], WHore = t.h[4], Kg = t.h[5] }).Concat(Naklad.Telesa()).ToList();
+        public double Hmotnost => Podvozok.Hmotnost + (Korba?.kg ?? 0) + Naklad.Kg;
         /// Podiely otáčok motora a kardanu na stupňoch, prispôsobené namontovanému motoru.
         public double[] Prevody => Typ.Stupne.Select(s => Typ.Drzi * Motor.Max / (Typ.Kardan * s)).ToArray();
     }

@@ -11,7 +11,7 @@ namespace Dolina.Editor
     /// Spustí naozajstnú hru a hrá ju umelými prstami: pwsh nastroje/unity.ps1 Dolina.Editor.Hranie.Spusti -Grafika -Bez -Okno
     public static class Hranie
     {
-        const string Kluc = "dolina-hranie"; static Touchscreen displej; static Hra hra; static int snimka, chyb, posledna; static float yaw0; static double x0, z0; static float cas; static readonly Dictionary<int, Vector2> dole = new();
+        const string Kluc = "dolina-hranie"; static Touchscreen displej; static Hra hra; static int snimka, chyb, posledna; static float yaw0; static double x0, z0, lano0; static float cas; static readonly Dictionary<int, Vector2> dole = new();
         public static void Spusti() { EditorUtility.audioMasterMute = true; PlayerPrefs.DeleteAll(); SessionState.SetBool(Kluc, true); EditorSceneManager.OpenScene("Assets/Dolina/Hra.unity"); EditorApplication.EnterPlaymode(); }
         [InitializeOnLoadMethod] static void Pripoj() { if (!SessionState.GetBool(Kluc, false)) return; Application.logMessageReceived += (s, z, t) => { if (t is LogType.Exception or LogType.Error) { chyb++; Debug.Log("SKUSKA chyba: " + s + " " + z); } }; EditorApplication.update += Krok; }
         static void Prst(int id, string meno, Vector2 posun, UnityEngine.InputSystem.TouchPhase f)
@@ -43,7 +43,21 @@ namespace Dolina.Editor
                 case 640: Over("výmena vozidla na " + v.Zostava.Podvozok.Id, v.Zostava.Podvozok.Id == "8x8"); hra.NoveAuto("8x8", x0, z0, yaw0); Tuk("motor"); break;
                 case 780: Over("motor beží po stlačení", v.Jazdi); Prst(4, "plyn", default, B); break;
                 case 1000: Over($"8x8 ide {v.Auto.Rychlost * 3.6:0} km/h", v.Auto.Rychlost > 2); Prst(4, null, default, E); Odfot("hranie"); break;
-                case 1010: Debug.Log($"SKUSKA hranie hotové, chýb {chyb}"); EditorUtility.audioMasterMute = false; SessionState.SetBool(Kluc, false); PlayerPrefs.DeleteAll(); EditorApplication.Exit(chyb == 0 ? 0 : 1); break;
+                case 1010: hra.NoveAuto("6x6", x0, z0, yaw0); Tuk("nakladiak"); break;
+                case 1020: Tuk("korba2"); break;
+                case 1030: Over("plošina na 6x6", v.Zostava.KorbaId == "plosina" && v.Zostava.Naklad.Miest == 4); Tuk("nalozit"); break;
+                case 1060: Over("panel s nákladom", hra.Ovladanie.Naklada); Tuk("vec3"); break; case 1070: Tuk("vec0"); break; case 1080: Tuk("vec1"); break;
+                case 1100: Over($"naložený kontajner a diely, sud sa nezmestil, náklad {v.Zostava.Naklad.Kg} kg, fyzika {v.Auto.NakladKg} kg", v.Zostava.Naklad.Veci.Count == 2 && v.Zostava.Naklad.Kg == 6700 && Math.Abs(v.Auto.NakladKg - 7700) < 1); Odfot("hranie-naklad"); Tuk("vyložiť0"); break;
+                case 1110: Over("vyložený kontajner", v.Zostava.Naklad.Veci.Count == 1 && v.Zostava.Naklad.Veci[0].Id == "diely"); Tuk("vec3"); break; case 1120: Tuk("zavrieť"); break;
+                case 1130: Over("panel zavretý", !hra.Ovladanie.Naklada); Prst(5, "plyn", default, B); break;
+                case 1420: Over($"naložený 6x6 ide {v.Auto.Rychlost * 3.6:0} km/h, stojí rovno {v.Auto.Vzpriamene:0.00}", v.Auto.Rychlost > 2 && v.Auto.Vzpriamene > .9); Prst(5, null, default, E); hra.NoveAuto("6x6", x0, z0, yaw0); Over("náklad si vozidlo pamätá", hra.Vodic.Zostava.Naklad.Veci.Count == 2 && hra.Vodic.Zostava.KorbaId == "plosina"); hra.NoveAuto("4x4", x0, z0, yaw0); break;
+                case 1430: for (int i = 0; i < 24; i++) { hra.Sledovacia.Bok = i * Math.PI / 12; if (Vozidla.Navijak.Najdi(v.Auto, hra.Svet.Stromy, hra.Sledovacia.Smer, out var kk)) { Debug.Log($"SKUSKA kotva {kk.Bod}, vpredu {kk.Vpredu}"); break; } } Tuk("navijak"); break;
+                case 1440: Over("lano zachytené", v.Auto.Lano != null); lano0 = v.Auto.DlzkaLana; Prst(6, "navíjať", default, B); break;
+                case 1480: Over("bez motora navijak neťahá", !v.Auto.Lano.Taha && Math.Abs(v.Auto.DlzkaLana - lano0) < .1); Tuk("motor"); break;
+                case 1700: Odfot("hranie-navijak"); break;
+                case 1800: Over($"navijak pritiahol auto o {lano0 - v.Auto.DlzkaLana:0.0} m, ťahá {v.Auto.Lano?.Sila / 9810:0.0} t", v.Auto.Lano != null && lano0 - v.Auto.DlzkaLana > 1.5); Prst(6, null, default, E); Tuk("navijak"); break;
+                case 1810: Over("lano uvoľnené", v.Auto.Lano == null); break;
+                case 1820: Debug.Log($"SKUSKA hranie hotové, chýb {chyb}"); EditorUtility.audioMasterMute = false; SessionState.SetBool(Kluc, false); PlayerPrefs.DeleteAll(); EditorApplication.Exit(chyb == 0 ? 0 : 1); break;
             }
         }
     }

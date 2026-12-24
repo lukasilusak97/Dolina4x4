@@ -20,6 +20,8 @@ namespace Dolina.Zvuk
             if (g < .03 || kedy.TryGetValue(id, out var k) && cas < k) return; kedy[id] = cas + pauza; Usek u = nahravky.Podla(id); if (u == null) { int o = nah.Next(3); for (int i = 0; i < 3 && u == null; i++) { string m = id + "-" + (1 + (o + i) % 3); if (m == posledny || (u = nahravky.Podla(m)) == null) continue; posledny = m; } }
             miesac.Zahraj(u, (float)Math.Min(1, g), rychlost * vyska * (.94 + .12 * nah.NextDouble()));
         }
+        /// Náklad alebo korba dosadla na rám.
+        public void Dosadni(double g) { Raz("drevo", g * .7); Raz("doraz", g * .8); }
         public void Krok(double dt, Auto a, PreZvuk f, bool brzda)
         {
             cas += dt; int n = mokre.Length; double c = 0, s = 0, b = 0, bs = 0, w = 0, r = 0;

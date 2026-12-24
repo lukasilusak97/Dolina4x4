@@ -1,7 +1,8 @@
 # Jednorazový dovoz modelov z webovej verzie do Blenderu. Vytvorí Modely/vozidla.blend a Modely/svet.blend.
 # Odvtedy sú zdrojom modelov tieto dva súbory. Existujúci súbor sa neprepíše, treba ho najprv vedome zmazať alebo premenovať.
-# Použitie: blender --background --factory-startup --python nastroje/blender/dovoz.py -- vozidla|svet
-import bpy, json, os, sys
+# Použitie: blender --background --factory-startup --python nastroje/blender/dovoz.py -- vozidla|svet|naklad
+# naklad sa len pridá do existujúceho svet.blend, ak tam ešte nie je; ostatné modely sa nemenia.
+import bpy, json, os, shutil, sys
 import numpy as np
 from mathutils import Matrix
 
@@ -156,8 +157,10 @@ def kolekcia(meno, rodic):
     return k
 
 
-def dovez(cesta, meno, posun):
+def dovez(cesta, meno, posun, obrazky=None):
     h, v, t = citaj(cesta)
+    for s in h['siete']:
+        s['obr'] = (obrazky or {}).get(s.get('obr', ''), s.get('obr', ''))
     kol = kolekcia(meno, bpy.context.scene.collection)
     kol['vyvoz'] = meno  # podľa tohto skript vyvoz.py pozná, čo ide do Unity a pod akým menom
     koren = bpy.data.objects.new(meno, None)
@@ -195,8 +198,32 @@ def dovez(cesta, meno, posun):
     print(f"DOVOZ {meno}: uzlov {len(uzly)}, sietí {len(h['siete'])}, trojuholníkov {h['indexov'] // 3}")
 
 
+def pridaj_naklad():
+    ciel = os.path.join(VYSTUP, 'svet.blend')
+    bpy.ops.wm.open_mainfile(filepath=ciel)
+    if 'naklad' in bpy.data.collections:
+        sys.exit('náklad už v svet.blend je, neprepíšem ho')
+    # rovnaký obrázok, aký už majú sklady, sa použije znova
+    mam = {}
+    for f in sorted(os.listdir(OBR)):
+        if f.endswith('.png'):
+            mam.setdefault(open(os.path.join(OBR, f), 'rb').read(), f[:-4])
+    cesta, mena = os.path.join(VSTUP, 'naklad.bytes'), {}
+    for f in sorted(os.listdir(os.path.join(VSTUP, 'obrazky'))):
+        d = open(os.path.join(VSTUP, 'obrazky', f), 'rb').read()
+        if d not in mam:
+            shutil.copy(os.path.join(VSTUP, 'obrazky', f), os.path.join(OBR, f))
+            mam[d] = f[:-4]
+        mena[f[:-4]] = mam[d]
+        print('DOVOZ obrázok', f[:-4], '->', mam[d])
+    dovez(cesta, 'naklad', (-1100, 0, 0), mena)
+    bpy.ops.wm.save_as_mainfile(filepath=ciel, compress=True, relative_remap=True)
+
+
 def main():
     co = sys.argv[sys.argv.index('--') + 1]
+    if co == 'naklad':
+        return pridaj_naklad()
     ciel = os.path.join(VYSTUP, co + '.blend')
     if os.path.exists(ciel):
         sys.exit(f'{ciel} už existuje, neprepíšem ho')

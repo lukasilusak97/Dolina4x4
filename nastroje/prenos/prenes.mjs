@@ -1,5 +1,5 @@
 // Spustí webové moduly v skrytom prehliadači Edge a výsledky uloží do Unity projektu. Použitie: node prenes.mjs [časť ...]
-// Časti: obrazky, teren, priroda, stavby, auta, jazda. Bez zadania všetky.
+// Časti: obrazky, teren, priroda, stavby, naklad, auta, jazda. Bez zadania všetky. Samostatne sa dajú spustiť aj ikony.
 import http from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';

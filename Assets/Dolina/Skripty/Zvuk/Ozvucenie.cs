@@ -12,6 +12,7 @@ namespace Dolina.Zvuk
         {
             Miesac.Vymen(null, 800, null); v = vodic; var z = v.Zostava; var m = nahravky.Motor(z.Motor.Id); pohon = new Pohon(z); okolie = new Okolie(nahravky, Miesac, z); tah = 0; nabeh = -1; predtym = StavMotora.Zhasnuty; dlzka = (z.Podvozok.Predok + z.Podvozok.Zadok) * z.Podvozok.K * 1.45; v.Auto.VezmiZvuk(); Miesac.Vymen(m, z.Motor.Volnobeh, okolie.Slucky);
         }
+        public void Dosadni(double g) => okolie.Dosadni(g);
         /// d: vzdialenosť kamery od auta
         public void Krok(double dt, double d)
         {

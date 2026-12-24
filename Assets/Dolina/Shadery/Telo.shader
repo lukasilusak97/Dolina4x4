@@ -49,6 +49,7 @@ Shader "Dolina/Telo"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local _ _BLATO
+            #pragma multi_compile_local _ _VYREZ // nápis s priehľadným okolím
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
             struct F { float4 c : SV_POSITION; float3 w : TEXCOORD0; half3 n : TEXCOORD1; half3 f : TEXCOORD2; float3 lp : TEXCOORD3; half3 ln : TEXCOORD4; half4 hm : TEXCOORD5; half4 d : TEXCOORD6; half3 z : TEXCOORD7; float2 uv : TEXCOORD8; };
             F vert(A v)
@@ -65,7 +66,10 @@ Shader "Dolina/Telo"
             {
                 half3 n = normalize(i.n) * (vpredu ? 1. : -1.), c = i.f; half M = i.d.y; float3 V = normalize(i.w - _Kam.xyz);
                 #if defined(_OBR)
-                c *= SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv).rgb;
+                half4 ob = SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv); c *= ob.rgb;
+                #if defined(_VYREZ)
+                clip(ob.a - .5);
+                #endif
                 #else
                 { half3 a = abs(i.ln); int l = max(0, (int)(i.d.x + .5)); float2 uv = (a.x >= a.y && a.x >= a.z ? i.lp.zy : a.y >= a.z ? i.lp.xz : i.lp.xy) * float2(1., -1.) / DLZKA[l]; half3 t = SAMPLE_TEXTURE2D_ARRAY(_Laky, sampler_Laky, uv, l).rgb; if (i.d.x > -.5) c *= t; }
                 #endif

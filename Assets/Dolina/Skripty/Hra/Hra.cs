@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dolina.Kreslenie;
 using Dolina.Svet;
 using Dolina.Vozidla;
@@ -13,7 +14,7 @@ namespace Dolina
     public class Hra : MonoBehaviour
     {
         const double StartX = -670.8, StartZ = 654.4, StartYaw = -.6260; // odpočívadlo pri hlavnej ceste
-        public Krajina Svet; public Vodic Vodic; public Vykreslenie Obraz; public Camera Kamera; public readonly Sledovacia Sledovacia = new(); public Ovladanie Ovladanie; public Ozvucenie Zvuk; KresliAuto auto;
+        public Krajina Svet; public Vodic Vodic; public Vykreslenie Obraz; public Camera Kamera; public readonly Sledovacia Sledovacia = new(); public Ovladanie Ovladanie; public Ozvucenie Zvuk; KresliAuto auto; KresliLano lano; Kotva kotva; bool pamataj; float posun;
 
         void Start()
         {
@@ -22,15 +23,22 @@ namespace Dolina
         }
         public void Priprav(string id, double x = StartX, double z = StartZ, double yaw = StartYaw, bool skuska = false)
         {
-            Svet = Krajina.Nacitaj(); Obraz = new Vykreslenie(Zdroje.Nacitaj(), Svet); Kamera = new GameObject("Kamera").AddComponent<Camera>(); Kamera.nearClipPlane = .25f; Kamera.farClipPlane = 3600; Kamera.fieldOfView = 52; Kamera.allowHDR = false; Kamera.clearFlags = CameraClearFlags.SolidColor; Kamera.backgroundColor = new Color(.6f, .6f, .58f); if (skuska) return;
+            Svet = Krajina.Nacitaj(); Obraz = new Vykreslenie(Zdroje.Nacitaj(), Svet); Kamera = new GameObject("Kamera").AddComponent<Camera>(); Kamera.nearClipPlane = .25f; Kamera.farClipPlane = 3600; Kamera.fieldOfView = 52; Kamera.allowHDR = false; Kamera.clearFlags = CameraClearFlags.SolidColor; Kamera.backgroundColor = new Color(.6f, .6f, .58f); lano = new KresliLano(Obraz.Zdroje); if (skuska) return; pamataj = true;
             Zvuk = new Ozvucenie(AudioSettings.outputSampleRate); Kamera.gameObject.AddComponent<Repro>().Miesac = Zvuk.Miesac; Zapoj(null); Ticho(PlayerPrefs.GetInt("ticho", 0) == 1); NoveAuto(id, x, z, yaw);
         }
-        public void Zapoj(Camera c) { Ovladanie = new Ovladanie(c) { Vymen = Vymen, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Zvuk = () => { Ticho(!Ovladanie.Ticho); PlayerPrefs.SetInt("ticho", Ovladanie.Ticho ? 1 : 0); PlayerPrefs.Save(); } }; }
+        public void Zapoj(Camera c) { Ovladanie = new Ovladanie(c) { Vymen = Vymen, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Zvuk = () => { Ticho(!Ovladanie.Ticho); PlayerPrefs.SetInt("ticho", Ovladanie.Ticho ? 1 : 0); PlayerPrefs.Save(); }, Navijak = Zahakuj, Korba = NasadKorbu, ZmenaNakladu = () => { Naloz(); Zvuk?.Dosadni(.45); }, NakladOtvoreny = a => { if (a) Sledovacia.NaKorbu(); } }; }
         void Ticho(bool t) { Ovladanie.Ticho = t; Zvuk.Miesac.Hlasitost = t ? 0 : 1; }
         public void NoveAuto(string id, double x, double z, double yaw)
         {
-            auto?.Dispose(); Vodic?.Dispose(); Vodic = new Vodic(new Zostava(id), Svet); Vodic.Postav(x, z, yaw); auto = new KresliAuto(Obraz.Zdroje, Vodic, Obraz.Koren); Sledovacia.Nove(Vodic); Ovladanie?.Auto(Vodic); Zvuk?.Auto(Vodic); Obraz.Presun();
+            auto?.Dispose(); Vodic?.Dispose(); Vodic = new Vodic(Nalozene(id), Svet); Vodic.Postav(x, z, yaw); auto = new KresliAuto(Obraz.Zdroje, Vodic, Obraz.Koren); Sledovacia.Nove(Vodic); Ovladanie?.Auto(Vodic); Zvuk?.Auto(Vodic); Obraz.Presun();
         }
+        /// Korba a náklad každého vozidla sa pamätajú zvlášť.
+        Zostava Nalozene(string id) { var z = new Zostava(id, korba: pamataj ? PlayerPrefs.GetString("korba_" + id, null) : null); if (pamataj) z.Naklad.Uloz(PlayerPrefs.GetString("naklad_" + id, "").Split(',').Select(s => Array.Find(Naklad.Typy, t => t.Id == s)).Where(t => t != null)); return z; }
+        public void Naloz() { Vodic.Naloz(); auto.Naloz(); if (!pamataj) return; var z = Vodic.Zostava; PlayerPrefs.SetString("korba_" + z.Podvozok.Id, z.KorbaId); PlayerPrefs.SetString("naklad_" + z.Podvozok.Id, string.Join(",", z.Naklad.Veci.Select(t => t.Id))); PlayerPrefs.Save(); }
+        void NasadKorbu(string id) { Vodic.Zostava.NasadKorbu(id); Naloz(); Zvuk?.Dosadni(.3); }
+        /// Zahákuje lano tam, kam sa pozerá kamera, alebo ho uvoľní. Vráti false, keď nie je o čo.
+        public bool Zahakuj() { var a = Vodic.Auto; if (a.Lano != null) { a.Lano = null; return true; } if (!Navijak.Najdi(a, Svet.Stromy, Sledovacia.Smer, out kotva)) return false; a.Zahakuj(kotva.Bod, kotva.Vpredu); return true; }
+        public void Lano() => lano.Kresli(Vodic.Auto, kotva);
         void Kde(out double x, out double z, out double yaw) { Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); x = p.x; z = p.z; yaw = Sledovacia.Yaw(Vodic.Auto); }
         void Vymen(string id) { Kde(out var x, out var z, out var yaw); NoveAuto(id, x, z, yaw); Uloz(); }
         /// Prevrátené auto postaví na najbližšie miesto na ceste, v smere, ktorým išlo.
@@ -42,7 +50,10 @@ namespace Dolina
 
         void Update() => Krok(Mathf.Min(Time.deltaTime, .1f));
         public void Krok(float dt) { if (Vodic == null) return; var v = Ovladanie.Citaj(dt); Krok(dt, v); Ovladanie.Ukaz(v, dt); if (!Application.isEditor) Plynulost(Time.unscaledDeltaTime); }
-        public void Krok(float dt, Vstup v) { Vodic.Krok(dt, v); Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform); auto.Svetla = Ovladanie != null && Ovladanie.Svetla; Obraz.Kresli(Kamera, dt); auto.Kresli(dt); Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); Zvuk?.Krok(dt, Vector3.Distance(Kamera.transform.position, Prevod.P(p))); }
+        public void Krok(float dt, Vstup v) { Vodic.Krok(dt, v); Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform); Odsun(dt); auto.Svetla = Ovladanie != null && Ovladanie.Svetla; Obraz.Kresli(Kamera, dt); auto.Kresli(dt); Lano(); Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); Ovladanie?.PriSklade(Svet.Stavby.PriSklade(p.x, p.z)); Zvuk?.Krok(dt, Vector3.Distance(Kamera.transform.position, Prevod.P(p))); }
+
+        /// Posunie obraz doľava, aby auto nebolo za panelom s nákladom.
+        void Odsun(float dt) { float c = Ovladanie?.Zakryte ?? 0; if (posun == 0 && c == 0) return; posun = Mathf.MoveTowards(posun, c, dt * 1.5f); Kamera.ResetProjectionMatrix(); if (posun == 0) return; var m = Kamera.projectionMatrix; m.m02 += posun; Kamera.projectionMatrix = m; }
 
         // ---- plynulosť: na pomalšom zariadení klesne rozlíšenie obrazu, nie tlačidiel ----
         float cas, merane; int snimok; static void Rozlisenie(float s) { if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) a.renderScale = s; }

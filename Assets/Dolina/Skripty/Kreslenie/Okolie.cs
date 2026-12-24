@@ -49,7 +49,7 @@ namespace Dolina.Kreslenie
         static void Stavby(Zdroje z, Transform r)
         {
             var o = UnityEngine.Object.Instantiate(z.Model("stavby"), r); var maty = new Dictionary<string, Material>();
-            foreach (var s in o.Siete) { if (!maty.TryGetValue(s.Obr, out var m)) maty[s.Obr] = m = KresliAuto.Telo(z, s.Obr); s.Kresli.sharedMaterial = m; s.Kresli.shadowCastingMode = ShadowCastingMode.On; }
+            foreach (var s in o.Siete) { if (!maty.TryGetValue(s.Obr, out var m)) maty[s.Obr] = m = KresliAuto.Telo(z, s.Obr, s.Priehladne); s.Kresli.sharedMaterial = m; s.Kresli.shadowCastingMode = s.Priehladne ? ShadowCastingMode.Off : ShadowCastingMode.On; }
         }
     }
 }

@@ -88,7 +88,7 @@ namespace Dolina.Vozidla
         }
 
         // ---------- navijak: lano len ťahá, bubon ho skracuje, kým stačí jeho sila ----------
-        public Lano Lano;
+        public Lano Lano; public double DlzkaLana => Lano == null ? 0 : math.length(VoSvete(Ram.Bod(Lano.At)) - Lano.Kotva);
         public Lano Zahakuj(double3 kotva, bool vpredu) { var c = new Lano { Kotva = kotva, Vpredu = vpredu, At = new double3(vpredu ? (D.Predok + .62) * k : -(D.Zadok + .62) * k, .74 * k, 0) }; c.Dlzka = math.length(VoSvete(Ram.Bod(c.At)) - kotva) + .15; return Lano = c; }
         void Navijak()
         {

@@ -14,6 +14,10 @@ namespace Dolina
         public void Nove(Vodic v) { z = v.Zostava; Dialka = 6.4 * Mierka; y = 0; Bok = 0; smer = Yaw(v.Auto); }
         /// otočenie auta okolo zvislej osi, smer jazdy je (cos, -sin)
         public static double Yaw(Auto a) { a.Poloha(a.Ram, out _, out var q); var f = V.Rot(q, new double3(1, 0, 0)); return Math.Atan2(-f.z, f.x); }
+        /// Kam sa kamera pozerá, v rovnakom uhle ako natočenie auta.
+        public double Smer => smer + Bok;
+        /// Pohľad zboku na korbu pri nakladaní.
+        public void NaKorbu() { Sklon = .36; Bok = .75; Dialka = 6 * Mierka; }
         public void Otoc(double dx, double dy) { drz = 3; Bok -= dx * .006; Sklon = V.Clamp(Sklon + dy * .005, -.12, 1.35); }
         public void Priblizenie(double k) => Dialka = V.Clamp(Dialka * k, 2.6 * Mierka, 26);
         public void Krok(double dt, Vodic v, Krajina svet, Transform t)

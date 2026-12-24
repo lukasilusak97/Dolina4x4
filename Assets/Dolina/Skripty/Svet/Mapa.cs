@@ -20,6 +20,8 @@ namespace Dolina.Svet
         [Serializable] public class Pevne { public double[] p, h; public double ry; public int zvuk; } // stred, polovičné rozmery, natočenie; zvuk: 1 zem, 2 drevo, 3 kameň, 4 stavba
         [Serializable] public class Most { public double x, z, y, dx, dz, hl, hw; public bool Nad(double px, double pz) => Math.Abs((px - x) * dx + (pz - z) * dz) < hl && Math.Abs(-(px - x) * dz + (pz - z) * dx) < hw; }
         [Serializable] public class Sklad { public string site, nazov; public string[] ma; public double x, z, r, sx, sz; }
+        /// Sklad, pri ktorom sa dá nakladať: blízko materiálu alebo na jeho dvore.
+        public Sklad PriSklade(double px, double pz) => Array.Find(sklady, s => Math.Sqrt((s.x - px) * (s.x - px) + (s.z - pz) * (s.z - pz)) < 28 || Math.Sqrt((s.sx - px) * (s.sx - px) + (s.sz - pz) * (s.sz - pz)) < s.r * .95);
         public static Stavby Nacitaj() => JsonUtility.FromJson<Stavby>(Resources.Load<TextAsset>("stavby").text);
     }
 }
