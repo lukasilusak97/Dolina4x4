@@ -1,0 +1,131 @@
+# Vyvezie modely z .blend do Unity (Assets/Dolina/Modely/<meno>.dmodel). Vyváža každú kolekciu s vlastnosťou "vyvoz".
+# Použitie: blender --background Modely/vozidla.blend --python nastroje/blender/vyvoz.py
+# Formát: u32 dĺžka JSON, JSON doplnený medzerami na násobok 4, vrcholy po 32 bajtoch, indexy u32. Súradnice sú už v sústave Unity (y hore, ľavotočivá).
+# Vrchol: poloha 3 x f32, normála 4 x s8, farba 4 x u8 (sRGB), údaje 4 x u8 (vrstva laku + 1, svetlo, lesk, bez blata), uv 2 x f32.
+import bpy, json, os
+import numpy as np
+from mathutils import Matrix
+
+KOREN = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+CIEL = os.path.join(KOREN, 'Assets', 'Dolina', 'Modely')
+VRCHOL = np.dtype([('p', '<f4', 3), ('n', 'i1', 4), ('c', 'u1', 4), ('d', 'u1', 4), ('uv', '<f4', 2)])
+ZRKADLO = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+
+
+def srgb(c):
+    c = np.clip(np.asarray(c, float), 0, 1)
+    return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+
+
+def uzol_nad(o):
+    while o and 'uzol' not in o and 'koren' not in o:
+        o = o.parent
+    return o
+
+
+def siet(o, uzol, deps):
+    e = o.evaluated_get(deps)
+    me = e.to_mesh()
+    me.calc_loop_triangles()
+    nt, nl = len(me.loop_triangles), len(me.loops)
+    if not nt:
+        e.to_mesh_clear()
+        return None
+    rohy, plocha, vrch = np.empty(nt * 3, np.int32), np.empty(nt, np.int32), np.empty(nl, np.int32)
+    me.loop_triangles.foreach_get('loops', rohy)
+    me.loop_triangles.foreach_get('material_index', plocha)
+    me.loops.foreach_get('vertex_index', vrch)
+    P, N = np.empty(len(me.vertices) * 3, np.float32), np.empty(nl * 3, np.float32)
+    me.vertices.foreach_get('co', P)
+    me.corner_normals.foreach_get('vector', N)
+    M = np.array(uzol.matrix_world.inverted() @ o.matrix_world)
+    P = P.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+    N = N.reshape(-1, 3) @ np.linalg.inv(M[:3, :3])
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    if np.linalg.det(M[:3, :3]) < 0:
+        rohy = rohy.reshape(-1, 3)[:, ::-1].ravel()
+    mat = np.repeat(plocha, 3)
+    v = np.zeros(nt * 3, VRCHOL)
+    v['p'] = P[vrch[rohy]][:, [0, 2, 1]]
+    v['n'][:, :3] = np.round(N[rohy][:, [0, 2, 1]] * 127)
+    farby, udaje = np.ones((max(1, len(me.materials)), 3)), np.zeros((max(1, len(me.materials)), 4), np.uint8)
+    for i, m in enumerate(me.materials):
+        if m:
+            farby[i] = srgb(farba_materialu(m))
+            udaje[i] = [m.get('vrstva', 0), m.get('svetlo', 0), m.get('lesk', 0), 255 if m.get('cisty') else 0]
+    c, a = farby[mat], me.color_attributes.get('Farba')
+    if a:
+        k = np.empty(len(a.data) * 4, np.float32)
+        a.data.foreach_get('color_srgb', k)
+        c = c * k.reshape(-1, 4)[rohy if a.domain == 'CORNER' else vrch[rohy], :3]
+    v['c'][:, :3], v['c'][:, 3], v['d'] = np.round(c * 255), 255, udaje[mat]
+    if me.uv_layers.active:
+        uv = np.empty(nl * 2, np.float32)
+        me.uv_layers.active.data.foreach_get('uv', uv)
+        v['uv'] = uv.reshape(-1, 2)[rohy]
+    e.to_mesh_clear()
+    u, idx = np.unique(v.view(np.dtype((np.void, VRCHOL.itemsize))).ravel(), return_inverse=True)
+    return u.view(VRCHOL), idx.reshape(-1, 3)[:, ::-1].ravel().astype('<u4')
+
+
+def farba_materialu(m):
+    if m.use_nodes and m.node_tree:
+        for n in m.node_tree.nodes:
+            if n.type == 'MIX' and n.blend_type == 'MULTIPLY':  # farba násobí textúru
+                b = [i for i in n.inputs if i.type == 'RGBA'][1]
+                return (1, 1, 1) if b.is_linked else b.default_value[:3]
+        for n in m.node_tree.nodes:
+            if n.type == 'BSDF_PRINCIPLED':
+                b = n.inputs['Base Color']
+                return (1, 1, 1) if b.is_linked else b.default_value[:3]
+    return m.diffuse_color[:3]
+
+
+def vyvez(kol):
+    # skryté kolekcie (ostatné korby) sa pri vyhodnotení musia zapnúť, súbor sa po vývoze neukladá
+    for k in kol.children_recursive:
+        k.hide_viewport = False
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    vsetky = list(kol.all_objects)
+    koren = next(o for o in vsetky if 'koren' in o)
+    uzly = [o for o in vsetky if 'uzol' in o]
+    uzly.sort(key=lambda o: (len([1 for _ in iter_rodicia(o)]), o.name))
+    kam = {o: i for i, o in enumerate(uzly)}
+    ju = []
+    for o in uzly:
+        r = uzol_nad(o.parent)
+        p, q, _ = (ZRKADLO @ (r.matrix_world.inverted() @ o.matrix_world) @ ZRKADLO).decompose()
+        ju.append({'meno': o['uzol'], 'rodic': kam.get(r, -1), 'p': [round(x, 6) for x in p], 'q': [round(x, 7) for x in (q.x, q.y, q.z, q.w)]})
+    js, V, I, nv, ni = [], [], [], 0, 0
+    for o in sorted((o for o in vsetky if o.type == 'MESH'), key=lambda o: o.name):
+        u = uzol_nad(o.parent) or koren
+        d = siet(o, u, deps)
+        if not d:
+            continue
+        v, i = d
+        js.append({'nazov': o.name, 'uzol': kam.get(u, -1), 'typ': o.get('typ', 'telo'), 'obr': o.get('obr', ''), 'meno': o.get('meno', ''), 'drobne': o.get('drobne', 0), 'drsnost': o.get('drsnost', 1.0), 'priehladne': o.get('priehladne', 0), 'v0': nv, 'nv': len(v), 'i0': ni, 'ni': len(i)})
+        V.append(v), I.append(i)
+        nv, ni = nv + len(v), ni + len(i)
+    j = json.dumps({'vrcholov': nv, 'indexov': ni, 'uzly': ju, 'siete': js}, ensure_ascii=False).encode()
+    j += b' ' * (-len(j) % 4)
+    os.makedirs(CIEL, exist_ok=True)
+    f = os.path.join(CIEL, kol['vyvoz'] + '.dmodel')
+    with open(f, 'wb') as w:
+        w.write(len(j).to_bytes(4, 'little') + j)
+        for v in V:
+            w.write(v.tobytes())
+        for i in I:
+            w.write(i.tobytes())
+    print(f"VYVOZ {kol['vyvoz']}: uzlov {len(ju)}, sietí {len(js)}, vrcholov {nv}, trojuholníkov {ni // 3}, {os.path.getsize(f) // 1024} kB")
+
+
+def iter_rodicia(o):
+    while o.parent:
+        o = o.parent
+        yield o
+
+
+for k in list(bpy.data.collections):
+    if 'vyvoz' in k:
+        vyvez(k)

@@ -1,0 +1,8 @@
+{
+  "name": "dolina-prenos",
+  "private": true,
+  "type": "module",
+  "description": "Prenesie modely, terén a referenčné jazdy z webovej verzie (web/) do Unity projektu",
+  "scripts": { "prenes": "node prenes.mjs" },
+  "dependencies": { "playwright-core": "1.56.1", "three": "0.180.0" }
+}

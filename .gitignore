@@ -25,3 +25,5 @@ podpis.json
 __pycache__/
 
 nastroje/prenos/node_modules/
+nastroje/prenos/von/
+*.blend1
