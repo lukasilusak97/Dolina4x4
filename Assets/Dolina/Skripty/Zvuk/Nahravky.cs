@@ -23,15 +23,15 @@ namespace Dolina.Zvuk
         [Serializable] class PMotor { public string id; public PKus[] kusy; public PUsek[] razy; }
         [Serializable] class PKus { public double[] t; public int[] z; }
         [Serializable] class PUsek { public string id; public double od, d; }
-        readonly Popis popis = JsonUtility.FromJson<Popis>(Resources.Load<TextAsset>("zvuky/zvuky").text); readonly Dictionary<string, Usek> useky = new(); string idMotora; MotorZvuk motor;
+        readonly Popis popis = JsonUtility.FromJson<Popis>(Resources.Load<TextAsset>("zvuky/zvuky").text); readonly Dictionary<string, Usek> useky = new(); readonly Dictionary<string, WeakReference<MotorZvuk>> motory = new(); MotorZvuk posledny; // nahrávka motora ostane v pamäti, len kým ho niektoré auto používa
         public Nahravky() => Pridaj(Nacitaj("podvozok"), popis.podvozok, "");
         public Usek Podla(string id) => useky.TryGetValue(id, out var u) ? u : null;
         void Pridaj(Zaznam z, PUsek[] p, string koniec) { foreach (var u in p) useky[u.id + koniec] = new Usek { Z = z, Od = u.od + z.Posun, D = u.d }; }
         public MotorZvuk Motor(string id)
         {
-            if (id == idMotora) return motor; var m = Array.Find(popis.motory, q => q.id == id) ?? throw new Exception("Motor nemá nahrávku: " + id); var z = Nacitaj(id); var kusy = new Kus[m.kusy.Length];
+            if (motory.TryGetValue(id, out var w) && w.TryGetTarget(out var motor)) return posledny = motor; var m = Array.Find(popis.motory, q => q.id == id) ?? throw new Exception("Motor nemá nahrávku: " + id); var z = Nacitaj(id); var kusy = new Kus[m.kusy.Length];
             for (int i = 0; i < kusy.Length; i++) { var p = m.kusy[i]; var k = kusy[i] = new Kus { T = new double[p.t.Length], Zataz = p.z, Ot = new double[p.z.Length] }; for (int j = 0; j < p.t.Length; j++) k.T[j] = p.t[j] + z.Posun; for (int j = 0; j < p.z.Length; j++) k.Ot[j] = 120 / (p.t[j + 1] - p.t[j]); }
-            Pridaj(z, m.razy, "-" + id); idMotora = id; return motor = new MotorZvuk { Z = z, Kusy = kusy };
+            Pridaj(z, m.razy, "-" + id); motor = new MotorZvuk { Z = z, Kusy = kusy }; motory[id] = new(motor); return posledny = motor;
         }
         Zaznam Nacitaj(string m)
         {

@@ -1,0 +1,1 @@
+{ "name": "Dolina.Siet", "rootNamespace": "Dolina.Siet", "references": ["Dolina.Svet", "Dolina.Vozidla", "Unity.Mathematics"], "autoReferenced": true }

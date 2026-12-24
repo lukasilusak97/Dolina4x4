@@ -5,7 +5,8 @@ using Unity.Mathematics;
 namespace Dolina.Vozidla
 {
     /// Lano navijaka. Kotva je vo svete, At na ráme.
-    public class Lano { public double3 Kotva, At; public double Dlzka, Sila; public bool Taha, Vpredu; }
+    /// Hrac: číslo hráča, o ktorého auto je zachytené (Kon: vpredu alebo vzadu), inak -1; Rych a Kg sú rýchlosť a hmotnosť toho auta.
+    public class Lano { public double3 Kotva, At, Rych; public double Dlzka, Sila, Najviac, Napnute, Kg; public bool Taha, Vpredu, Kon; public int Hrac = -1; }
 
     public partial class Auto
     {
@@ -30,6 +31,7 @@ namespace Dolina.Vozidla
         /// Výšky zeme pod behúňom (3 x 25 bodov) pre deformáciu nakreslenej pneumatiky; c je stred kolesa vo svete.
         public void Odtlacok(double3 c, double4 q, float[] von)
         {
+            if (Daleko) { Array.Fill(von, -999f); return; }
             Smery(q, out var X, out var Y, out var Z); c -= new double3(Zem.Ox, 0, Zem.Oz);
             for (int j = 0; j < 3; j++) for (int i = 0; i < Pneumatika.NX; i++) { var p = c + X * (Pneumatika.Dx[i] * k) + Z * ((j - 1) * Pneumatika.DZ * k) - Y * (Pneumatika.Dole[i] * k); von[j * Pneumatika.NX + i] = (float)Zem.V(p.x, p.z, out _, out _); }
         }
@@ -89,10 +91,12 @@ namespace Dolina.Vozidla
 
         // ---------- navijak: lano len ťahá, bubon ho skracuje, kým stačí jeho sila ----------
         public Lano Lano; public double DlzkaLana => Lano == null ? 0 : math.length(VoSvete(Ram.Bod(Lano.At)) - Lano.Kotva);
-        public Lano Zahakuj(double3 kotva, bool vpredu) { var c = new Lano { Kotva = kotva, Vpredu = vpredu, At = new double3(vpredu ? (D.Predok + .62) * k : -(D.Zadok + .62) * k, .74 * k, 0) }; c.Dlzka = math.length(VoSvete(Ram.Bod(c.At)) - kotva) + .15; return Lano = c; }
+        public Lano Zahakuj(double3 kotva, bool vpredu) { var c = new Lano { Kotva = kotva, Vpredu = vpredu, At = Hak(vpredu) }; c.Dlzka = math.length(VoSvete(Ram.Bod(c.At)) - kotva) + .15; return Lano = c; }
         void Navijak()
         {
-            var c = Lano; if (c == null) return; var a = Ram.Bod(c.At); var d = c.Kotva - VoSvete(a); double l = math.length(d), max = MB * G * 1.4; var u = d / l; double v = -math.dot(Ram.RychBodu(a), u); if (c.Taha && c.Sila < max * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok);
+            foreach (var l0 in LanaDruhych) Kineticke(l0); var c = Lano; if (c == null) return;
+            if (c.Hrac >= 0) { if (c.Taha && c.Sila < c.Najviac * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok); Kineticke(c); if (c.Napnute > Pruznost * 1.3) c.Dlzka += c.Napnute - Pruznost * 1.3; return; }
+            var a = Ram.Bod(c.At); var d = c.Kotva - VoSvete(a); double l = math.length(d), max = MB * G * 1.4; var u = d / l; double v = -math.dot(Ram.RychBodu(a), u); if (c.Taha && c.Sila < max * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok);
             double e = l - c.Dlzka; c.Sila = e > 0 ? V.Clamp(max * e / (.22 * k) + v * MB * 3, 0, max) : 0; if (e > .3 * k) c.Dlzka = l - .3 * k; if (c.Sila > 0) Ram.Tlac(u * c.Sila, a);
         }
     }

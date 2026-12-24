@@ -6,11 +6,14 @@ namespace Dolina.Zvuk
     /// Spája jazdu so zvukom. Jazdu len číta. Zvuk patrí motoru, nie vozidlu.
     public class Ozvucenie
     {
-        public readonly Miesac Miesac; readonly Nahravky nahravky = new(); Vodic v; Pohon pohon; Okolie okolie; double tah, dlzka; int nabeh = -1; StavMotora predtym; public double Otacky => pohon.Pocut;
-        public Ozvucenie(int fs) => Miesac = new Miesac(fs);
+        public readonly Miesac Miesac; public readonly int Fs; public Nahravky Nahravky => nahravky; readonly Nahravky nahravky = new(); Vodic v; Pohon pohon; Okolie okolie; double tah, dlzka; int nabeh = -1; StavMotora predtym; public double Otacky => pohon?.Pocut ?? 0; public double Zataz => pohon?.Zataz ?? 0;
+        public Ozvucenie(int fs) => Miesac = new Miesac(Fs = fs);
+        internal static double Dlzka(Zostava z) => (z.Podvozok.Predok + z.Podvozok.Zadok) * z.Podvozok.K * 1.45;
+        /// Zďaleka je zvuk tichší a stráca výšky.
+        internal static void Zdialky(Miesac m, double dlzka, double d) { double r = dlzka * 1.5 + 2; m.Vzdialenost = d < r ? 1 : (float)Math.Pow(r / d, 1.2); m.Dialka = (float)V.Clamp(20000 * (r * 2 / Math.Max(d, r * 2)), 900, 20000); }
         public void Auto(Vodic vodic)
         {
-            Miesac.Vymen(null, 800, null); v = vodic; var z = v.Zostava; var m = nahravky.Motor(z.Motor.Id); pohon = new Pohon(z); okolie = new Okolie(nahravky, Miesac, z); tah = 0; nabeh = -1; predtym = StavMotora.Zhasnuty; dlzka = (z.Podvozok.Predok + z.Podvozok.Zadok) * z.Podvozok.K * 1.45; v.Auto.VezmiZvuk(); Miesac.Vymen(m, z.Motor.Volnobeh, okolie.Slucky);
+            Miesac.Vymen(null, 800, null); v = vodic; var z = v.Zostava; var m = nahravky.Motor(z.Motor.Id); pohon = new Pohon(z); okolie = new Okolie(nahravky, Miesac, z); tah = 0; nabeh = -1; predtym = StavMotora.Zhasnuty; dlzka = Dlzka(z); v.Auto.VezmiZvuk(); Miesac.Vymen(m, z.Motor.Volnobeh, okolie.Slucky);
         }
         public void Dosadni(double g) => okolie.Dosadni(g);
         /// d: vzdialenosť kamery od auta
@@ -23,7 +26,7 @@ namespace Dolina.Zvuk
             tah += (V.Clamp(f.Cas > 0 ? f.Motor / f.Cas : 0, 0, 1) - tah) * (1 - Math.Exp(-dt / .5)); // regulátor rýchlosti ťah stále mení, zvuk dostane jeho pokojný priemer
             double kol = Math.Abs(a.OtackyMotora) * v.Zostava.Podvozok.Koleso / (cuva ? Prevodovka.Spiatocka : p.Rozsah); pohon.Krok(dt, kol * v.Zostava.Typ.Kardan, plyn ? .6 + .4 * tah : 0, plyn, p.Neutral, p.Pomaly, p.Volba == Volic.A && !cuva ? p.Stupen : 9);
             Miesac.Otacky = (float)pohon.Pocut; Miesac.Zataz = (float)pohon.Zataz; okolie.Krok(dt, a, f, v.Brzdi);
-            double r = dlzka * 1.5 + 2; Miesac.Vzdialenost = d < r ? 1 : (float)Math.Pow(r / d, 1.2); Miesac.Dialka = (float)V.Clamp(20000 * (r * 2 / Math.Max(d, r * 2)), 900, 20000);
+            Zdialky(Miesac, dlzka, d);
         }
     }
 }

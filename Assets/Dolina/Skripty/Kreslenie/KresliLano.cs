@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Dolina.Vozidla;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -21,9 +22,14 @@ namespace Dolina.Kreslenie
         public void Dispose() { foreach (var o in new UnityEngine.Object[] { valec, kruh, mLano, mPopruh }) if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
         public void Kresli(Auto a, in Kotva kotva)
         {
-            if (a.Lano == null) return; a.Poloha(a.Ram, out var p, out var q); Vector3 od = Prevod.P(p + V.Rot(q, a.Lano.At)), k = Prevod.P(kotva.Bod), d = k - od; float l = d.magnitude, h = Hrubka * (float)a.D.K, r = (float)kotva.Polomer; if (l < .01f) return;
+            if (a.Lano == null) return; a.Poloha(a.Ram, out var p, out var q); bool auto = a.Lano.Hrac >= 0; Kresli(p + V.Rot(q, a.Lano.At), auto ? a.Lano.Kotva : kotva.Bod, a.D.K, auto ? 0 : kotva.Polomer, kotva.Vyska);
+        }
+        /// polomer 0: lano je zaháknuté o auto, bez popruhu
+        public void Kresli(double3 odkial, double3 kam, double mierka, double polomer, double vyska)
+        {
+            Vector3 od = Prevod.P(odkial), k = Prevod.P(kam), d = k - od; float l = d.magnitude, h = Hrubka * (float)mierka, r = (float)polomer; if (l < .01f) return;
             Graphics.RenderMesh(new RenderParams(mLano) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On }, valec, 0, Matrix4x4.TRS((od + k) / 2, Quaternion.LookRotation(d), new Vector3(h, h, l)));
-            Graphics.RenderMesh(new RenderParams(mPopruh) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On }, kruh, 0, Matrix4x4.TRS(k, Quaternion.identity, new Vector3(r, (float)kotva.Vyska, r)));
+            if (r > 0) Graphics.RenderMesh(new RenderParams(mPopruh) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On }, kruh, 0, Matrix4x4.TRS(k, Quaternion.identity, new Vector3(r, (float)vyska, r)));
         }
     }
 }

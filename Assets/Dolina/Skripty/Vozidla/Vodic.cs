@@ -37,6 +37,7 @@ namespace Dolina.Vozidla
             else Rychlost = Math.Abs(r) < .15 || Auto.Drzi > 0 ? 0 : r;
             bool dobieha = !g && !b, navija = v.Navijaj && Auto.Lano != null && (ide || t.SamostatnyNavijak); if (Auto.Lano != null) Auto.Lano.Taha = navija;
             if (navija && ide && dobieha && G != Volic.N) { Rychlost = Auto.Lano.Vpredu ? .7 : -.7; dobieha = false; } // pri navíjaní sa kolesá pomaly točia spolu s autom
+            if (dobieha && !navija && Auto.Tahane && Math.Abs(Rychlost) < .05) Rychlost = .05; // ťahané auto sa voľne kotúľa
             if (Rychlost > top && G != Volic.N) Rychlost -= 5 * dt;
             p.Rychlost = Rychlost; p.Tah = Prevodovka.Tah; p.Dobieha = dobieha; p.Neutral = Prevodovka.Neutral; p.Brzda = b; p.Vsetky = HnaneVsetky; p.Redukcia = Prevodovka.Pomaly;
             p.UzavZad = t.Uzavierky == Vybava.Stale || Uzavierky && Prevodovka.Pomaly; p.UzavPred = p.UzavZad && HnaneVsetky;

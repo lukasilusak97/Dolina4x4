@@ -10,6 +10,14 @@ namespace Dolina.Vozidla
     public static class Navijak
     {
         const double Dosah = 30; public const double Pretrhne = 48; // m od auta
+        /// Miesto na aute iného hráča, najbližšie v smere, ktorým sa pozerá kamera.
+        public struct Hak { public int Hrac; public double3 Bod; public bool Kon; }
+        public static bool NajdiAuto(Auto a, System.Collections.Generic.IEnumerable<Hak> haky, double smer, out Hak hak, out bool vpredu)
+        {
+            a.Poloha(a.Ram, out var p, out var q); double dx = Math.Cos(smer), dz = -Math.Sin(smer), naj = 1e9; hak = default; vpredu = false;
+            foreach (var h in haky) for (int s = 0; s < 2; s++) { var b = p + V.Rot(q, a.Hak(s == 0)); double x = h.Bod.x - b.x, z = h.Bod.z - b.z, l = Math.Sqrt(x * x + z * z), sx = h.Bod.x - p.x, sz = h.Bod.z - p.z, sl = Math.Sqrt(sx * sx + sz * sz); if (l > Dosah || Math.Abs(h.Bod.y - b.y) > 15 || (sx * dx + sz * dz) / (sl + 1e-9) < .55 || l >= naj) continue; naj = l; hak = h; vpredu = s == 0; }
+            return naj < 1e9;
+        }
         /// Nájde strom alebo balvan v smere, ktorým sa pozerá kamera. Zboku auta sa zachytiť nedá.
         public static bool Najdi(Auto a, Stromy s, double smer, out Kotva kotva)
         {

@@ -90,7 +90,7 @@ namespace Dolina.Editor
             string kde = Environment.GetEnvironmentVariable("DOLINA_PODPIS"), js = string.IsNullOrEmpty(kde) ? "" : Path.Combine(kde, "podpis.json");
             if (!File.Exists(js)) { Debug.LogError("DOLINA chýba podpisový kľúč (premenná DOLINA_PODPIS)"); EditorApplication.Exit(3); return; }
             var p = JsonUtility.FromJson<Podpis>(File.ReadAllText(js));
-            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.useCustomKeystore = true; PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36; PlayerSettings.Android.forceInternetPermission = true; // od 37 by si miestna sieť pýtala povolenie za behu
             PlayerSettings.Android.keystoreName = Path.Combine(kde, p.subor); PlayerSettings.Android.keystorePass = p.heslo;
             PlayerSettings.Android.keyaliasName = p.alias; PlayerSettings.Android.keyaliasPass = p.heslo;
             EditorUserBuildSettings.buildAppBundle = false;

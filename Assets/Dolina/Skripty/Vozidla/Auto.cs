@@ -47,7 +47,7 @@ namespace Dolina.Vozidla
             Tyc M(Tyc t) => new() { Os = t.Os, A = t.A * k, B = t.B * k, L = t.L * k }; var r = new List<Tyc>(); foreach (var t in d.Ramena()) r.Add(M(t)); ramena = r.ToArray();
             pruziny = new Tyc[n][]; tlmice = new Tyc[n][]; for (int a = 0; a < n; a++) { pruziny[a] = new[] { M(d.Pruzina(a, -1)), M(d.Pruzina(a, 1)) }; tlmice[a] = new[] { M(d.Tlmic(a, -1)), M(d.Tlmic(a, 1)) }; }
             kCapy = new RevoluteJoint[nk]; kNaboje = new RevoluteJoint[nw]; Natoc = new double[nw]; Natoc0 = new double[nw]; Otacky = new double[nw]; Zataz = new double[nw]; Preklz = new double[nw]; uhol = new double[nw]; brzd = new double[nw]; behun = new double2[nw]; skrut = new double[n]; uzav = new double[n];
-            Pod = new PodKolesom[nw]; pod = new PodTelom[n + 1]; for (int a = 0; a <= n; a++) pod[a] = new PodTelom { B = a < n ? 1 + a : 0 }; nq = new double[n]; nh = new double[n]; ntl = new double[n]; Array.Fill(ntl, 1); naDoraze = new int[n * 2]; Zv = new PreZvuk(n);
+            Pod = new PodKolesom[nw]; pod = new PodTelom[n + 1]; for (int a = 0; a <= n; a++) pod[a] = new PodTelom { B = a < n ? 1 + a : 0 }; nq = new double[n]; nh = new double[n]; ntl = new double[n]; Array.Fill(ntl, 1); naDoraze = new int[n * 2]; Zv = new PreZvuk(n); PrepocitajObrys();
         }
         static int Str(int i) => (i & 1) != 0 ? 1 : -1;
         /// číslo riadiaceho čapu, na ktorom je koleso, alebo -1
@@ -84,7 +84,7 @@ namespace Dolina.Vozidla
         /// Postaví auto na zem v bode sveta. yaw je otočenie okolo zvislej osi, smer jazdy je (cos yaw, -sin yaw).
         public void Postav(double x, double z, double yaw)
         {
-            Dispose(); Zem.Ox = x; Zem.Oz = z; Lano = null; yaw0 = yaw; Zem.Zabudni(); Svet.Kolaje.Stred(x, z); stredZeme = stredPrek = 1e9; uloha = -1;
+            Dispose(); Zem.Ox = x; Zem.Oz = z; Lano = null; Druhi.Clear(); LanaDruhych.Clear(); yaw0 = yaw; Zem.Zabudni(); Svet.Kolaje.Stred(x, z); stredZeme = stredPrek = 1e9; uloha = -1;
             var wd = WorldDef.Default; wd.Gravity = new float3(0, (float)-G, 0); svet = World.Create(wd); double cy = Math.Cos(yaw), sy = Math.Sin(yaw); double3 Oto(double3 p) => new(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
             double y0 = -999; for (int i = 0; i < nw; i++) { var w = Oto(doma[hub0 + i]); for (double a = -.3; a < .31; a += .1) for (double c = -.3; c < .31; c += .1) y0 = Math.Max(y0, Zem.V(w.x + a * k, w.z + c * k, out _, out _) - sadne); }
             double3 Kde(int i) => Oto(doma[i]) + new double3(0, y0, 0);
@@ -112,7 +112,7 @@ namespace Dolina.Vozidla
             for (int i = 0; i < nw; i++) Pod[i] = new PodKolesom(); Array.Fill(Zataz, N0); foreach (var a in new[] { uhol, skrut, uzav, brzd, Otacky, Natoc, Preklz }) Array.Clear(a, 0, a.Length); Array.Clear(behun, 0, nw); integ = OtackyMotora = Kardan = Drzi = zvysok = 0;
             Citaj(); Zapamataj(); Skutocne(); PevnaZem(0); Prekazky(true);
         }
-        public void Dispose() { if (svet.Id.IsNull) return; svet.Destroy(); if (pole.IsCreated) pole.Destroy(); pole = default; prekazky.Clear(); }
+        public void Dispose() { if (svet.Id.IsNull) return; cudzie.Clear(); svet.Destroy(); if (pole.IsCreated) pole.Destroy(); pole = default; prekazky.Clear(); }
 
         // ---------- okolie: pevná zem, prekážky, posun počiatku ----------
         // Okno 40 x 40 m pre rám, nápravy a ráfiky. Nové sa počíta po riadkoch počas 0,35 s jazdy, naraz by to na tablete zastavilo obraz. Bez dt (štart, presun) sa dopočíta hneď.
@@ -138,13 +138,13 @@ namespace Dolina.Vozidla
         void PosunPociatok()
         { // počiatok fyziky ide s autom, aby čísla ostali malé a presné
             var p = Ram.P; if (p.x * p.x + p.z * p.z < 64 * 64) return; var d = new double3(-Math.Floor(p.x / 32 + .5) * 32, 0, -Math.Floor(p.z / 32 + .5) * 32); Zem.Ox -= d.x; Zem.Oz -= d.z;
-            foreach (var b in Telesa) { b.P += d; b.P0 += d; b.C += d; b.Id.SetTransform((B3Pos)Fl(b.P), V.Q(b.Q)); } if (pole.IsCreated) zem.SetTransform((B3Pos)Fl(ZemPoloha()), quaternion.identity); stredPrek = 1e9;
+            foreach (var b in Telesa) { b.P += d; b.P0 += d; b.C += d; b.Id.SetTransform((B3Pos)Fl(b.P), V.Q(b.Q)); } if (pole.IsCreated) zem.SetTransform((B3Pos)Fl(ZemPoloha()), quaternion.identity); stredPrek = 1e9; BezCudzich();
         }
 
         // ---------- náklad ----------
         // Pri zaťažení zaberú prídavné perá, ktorých tuhosť rastie s nákladom. Riadené nápravy majú predpätie podľa nákladu a držia výšku: keby sadli o 4 cm, tiahlo riadenia by proti Panhardovej tyči natočilo kolesá a auto by samo zatáčalo.
         IReadOnlyList<Kvader> naklad = Array.Empty<Kvader>(); readonly List<Shape> nakladTvary = new(); readonly double[] nq, nh, ntl; // podiel nákladu na pružinu, prídavná tuhosť, násobok tlmenia
-        public void Naloz(IReadOnlyList<Kvader> telesa) { naklad = telesa; if (svet.Id.IsNull) return; PrepocitajNaklad(); Citaj(); Zapamataj(); Skutocne(); }
+        public void Naloz(IReadOnlyList<Kvader> telesa) { naklad = telesa; PrepocitajObrys(); if (svet.Id.IsNull) return; PrepocitajNaklad(); Citaj(); Zapamataj(); Skutocne(); }
         void PrepocitajNaklad()
         {
             var b = Ram; if (naklad.Count == 0 && nakladTvary.Count == 0) return; foreach (var s in nakladTvary) s.Destroy(false); nakladTvary.Clear(); double M = 0, mx = 0, F = D.Predok * k;
@@ -164,11 +164,11 @@ namespace Dolina.Vozidla
         /// Pevný krok 240 Hz, zvyšok sa doplní interpoláciou.
         public int Posun(double dt, Povely c)
         {
-            zvysok += Math.Min(dt, .1); int spolu = (int)Math.Floor(zvysok / Krok + 1e-6);
+            zvysok += Math.Min(dt, .1); int spolu = (int)Math.Floor(zvysok / Krok + 1e-6); if (spolu > 0 && Druhi.Count + cudzie.Count > 0) Jadra(spolu * Krok);
             while (zvysok >= Krok - 1e-9)
             {
                 Zapamataj(); zvysok -= Krok; for (int i = 0; i < nk; i++) { double a = -c.Capy[i]; kCapy[i].SetLimits((float)(a - .0002), (float)(a + .0002)); } // tyče riadenia držia čap v danom uhle
-                Pruzenie(); Hnanie(c, Krok); for (int i = 0; i < nw; i++) Guma(i, Krok); Navijak(); BlatoAVoda(); foreach (var b in Telesa) { b.Id.ApplyForceToCenter(Fl(b.F), true); b.Id.ApplyTorque(Fl(b.T), true); }
+                Pruzenie(); Hnanie(c, Krok); for (int i = 0; i < nw; i++) Guma(i, Krok); Navijak(); BlatoAVoda(); Naraznik(); foreach (var b in Telesa) { b.Id.ApplyForceToCenter(Fl(b.F), true); b.Id.ApplyTorque(Fl(b.T), true); }
                 svet.Step((float)Krok, 4); foreach (var h in svet.GetContactEvents().Hit) { if (Zv.Narazy.Count >= 24) break; int a = (int)h.UserMaterialIdA, b = (int)h.UserMaterialIdB; Zv.Narazy.Add((h.ApproachSpeed, Math.Max(a, b), Math.Min(a, b))); }
                 Zv.Cas += Krok; Citaj(); Skutocne(); for (int i = 0; i < nw; i++) { double a = kNaboje[i].GetAngle(); Natoc[i] -= V.Wrap(a - uhol[i]); uhol[i] = a; }
             }

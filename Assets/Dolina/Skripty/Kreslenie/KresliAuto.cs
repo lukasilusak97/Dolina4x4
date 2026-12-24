@@ -44,6 +44,7 @@ namespace Dolina.Kreslenie
             }
         }
         static void Znic(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
+        public void Ukaz(bool a) { if (model.gameObject.activeSelf != a) model.gameObject.SetActive(a); }
         public void Dispose() { Znic(model.gameObject); foreach (var m in maty) Znic(m); Znic(zavit); }
         static Mesh Zavit()
         {

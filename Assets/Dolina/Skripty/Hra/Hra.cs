@@ -14,7 +14,8 @@ namespace Dolina
     public class Hra : MonoBehaviour
     {
         const double StartX = -670.8, StartZ = 654.4, StartYaw = -.6260; // odpočívadlo pri hlavnej ceste
-        public Krajina Svet; public Vodic Vodic; public Vykreslenie Obraz; public Camera Kamera; public readonly Sledovacia Sledovacia = new(); public Ovladanie Ovladanie; public Menu Menu; public bool VMenu => Menu != null && Menu.Zobrazene; bool rozohrana; public Ozvucenie Zvuk; KresliAuto auto; KresliLano lano; Kotva kotva; bool pamataj; float posun;
+        public Krajina Svet; public Vodic Vodic; public Vykreslenie Obraz; public Camera Kamera; public readonly Sledovacia Sledovacia = new(); public Ovladanie Ovladanie; public Menu Menu; public bool VMenu => Menu != null && Menu.Zobrazene; bool rozohrana; public Vstup? Umely; // Umely: namiesto prstov pri skúške 
+        public Ozvucenie Zvuk; public Spolu Spolu; public Spina Spina => auto.Spina; public Kotva Kotva => kotva; public KresliLano KresliLano => lano; KresliAuto auto; KresliLano lano; Kotva kotva; bool pamataj; float posun;
 
         void Start()
         {
@@ -28,8 +29,8 @@ namespace Dolina
         }
         public void Zapoj(Camera c)
         {
-            Menu = new Menu(() => Vodic.Zostava, c) { Hraj = DoHry, Nova = NovaJazda, Zvuk = PrepniZvuk, Obraz = () => { Obrazok((obrazok + 1) % 3); PlayerPrefs.SetInt("obraz", obrazok); PlayerPrefs.Save(); }, Koniec = Skonci, Vymen = Vymen, Korba = NasadKorbu }; Menu.Zobraz(false);
-            Ovladanie = new Ovladanie(c) { Menu = DoMenu, Vymen = Vymen, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Zvuk = PrepniZvuk, Navijak = Zahakuj, Korba = NasadKorbu, ZmenaNakladu = () => { Naloz(); Zvuk?.Dosadni(.45); }, NakladOtvoreny = a => { if (a) Sledovacia.NaKorbu(); } };
+            Menu = new Menu(() => Vodic.Zostava, c) { Hraj = DoHry, Nova = NovaJazda, Zvuk = PrepniZvuk, Obraz = () => { Obrazok((obrazok + 1) % 3); PlayerPrefs.SetInt("obraz", obrazok); PlayerPrefs.Save(); }, Koniec = Skonci, Vymen = Vymen, Korba = NasadKorbu }; Menu.Zobraz(false); Menu.Spolu = Spolu = new Spolu(this);
+            Ovladanie = new Ovladanie(c) { Menu = DoMenu, Vymen = Vymen, Vratit = Vratit, Otoc = d => Sledovacia.Otoc(d.x, -d.y), Priblizenie = k => Sledovacia.Priblizenie(k), Zvuk = PrepniZvuk, Navijak = Zahakuj, Korba = NasadKorbu, ZmenaNakladu = () => { Naloz(); Zvuk?.Dosadni(.45); }, NakladOtvoreny = a => { if (a) Sledovacia.NaKorbu(); }, Svet = Kamera };
         }
         void PrepniZvuk() { Ticho(!Ovladanie.Ticho); PlayerPrefs.SetInt("ticho", Ovladanie.Ticho ? 1 : 0); PlayerPrefs.Save(); }
 
@@ -39,7 +40,7 @@ namespace Dolina
         public void DoHry() { rozohrana = true; Menu.Zobraz(false); Ovladanie.Zobraz(true); Ticho(Ovladanie.Ticho); Sledovacia.Menu(false); }
         /// Čistá dolina bez koľají, auto je znova na začiatku a bez nákladu.
         void NovaJazda() { Svet.Kolaje.Vycisti(); Vodic.Zostava.Naklad.Vyloz(); Naloz(); NoveAuto(Vodic.Zostava.Podvozok.Id, StartX, StartZ, StartYaw); DoHry(); }
-        void Skonci() { Uloz(); Application.Quit(); }
+        void Skonci() { Spolu.Odid(); Uloz(); Application.Quit(); }
         void Spat() { if (!VMenu) { if (Ovladanie.Naklada) Ovladanie.Naklad(false); else DoMenu(); } else if (!Menu.Spat()) Skonci(); }
         void Ticho(bool t) { Ovladanie.Ticho = t; if (Zvuk != null) Zvuk.Miesac.Hlasitost = t || VMenu ? 0 : 1; }
         public void NoveAuto(string id, double x, double z, double yaw)
@@ -51,26 +52,25 @@ namespace Dolina
         public void Naloz() { Vodic.Naloz(); auto.Naloz(); if (!pamataj) return; var z = Vodic.Zostava; PlayerPrefs.SetString("korba_" + z.Podvozok.Id, z.KorbaId); PlayerPrefs.SetString("naklad_" + z.Podvozok.Id, string.Join(",", z.Naklad.Veci.Select(t => t.Id))); PlayerPrefs.Save(); }
         void NasadKorbu(string id) { Vodic.Zostava.NasadKorbu(id); Naloz(); Zvuk?.Dosadni(.3); }
         /// Zahákuje lano tam, kam sa pozerá kamera, alebo ho uvoľní. Vráti false, keď nie je o čo.
-        public bool Zahakuj() { var a = Vodic.Auto; if (a.Lano != null) { a.Lano = null; return true; } if (!Navijak.Najdi(a, Svet.Stromy, Sledovacia.Smer, out kotva)) return false; a.Zahakuj(kotva.Bod, kotva.Vpredu); return true; }
+        public bool Zahakuj() { var a = Vodic.Auto; if (a.Lano != null) { a.Lano = null; return true; } if (Spolu != null && Spolu.Zahakuj()) return true; if (!Navijak.Najdi(a, Svet.Stromy, Sledovacia.Smer, out kotva)) return false; a.Zahakuj(kotva.Bod, kotva.Vpredu); return true; }
         public void Lano() => lano.Kresli(Vodic.Auto, kotva);
         void Kde(out double x, out double z, out double yaw) { Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); x = p.x; z = p.z; yaw = Sledovacia.Yaw(Vodic.Auto); }
         void Vymen(string id) { Kde(out var x, out var z, out var yaw); NoveAuto(id, x, z, yaw); Uloz(); }
         /// Prevrátené auto postaví na najbližšie miesto na ceste, v smere, ktorým išlo.
-        void Vratit()
-        {
-            Kde(out var x, out var z, out var yaw); double naj = 1e18, nx = x, nz = z, ny = yaw; foreach (var c in Svet.Mapa.cesty) for (int i = 0; i + 5 < c.p.Length; i += 3) { double dx = c.p[i] - x, dz = c.p[i + 1] - z, d = dx * dx + dz * dz; if (d >= naj) continue; naj = d; nx = c.p[i]; nz = c.p[i + 1]; ny = Math.Atan2(-(c.p[i + 4] - nz), c.p[i + 3] - nx); }
-            if (Math.Cos(ny - yaw) < 0) ny += Math.PI; Vodic.Postav(nx, nz, ny); Sledovacia.Nove(Vodic); Obraz.Presun();
-        }
+        void Vratit() { Kde(out var x, out var z, out var yaw); NaCestu(x, z, yaw); }
+        /// Postaví auto na najbližšie voľné miesto na ceste, od áut iných hráčov ďalej.
+        public void NaCestu(double x, double z, double? smer) { if (!Siet.Spolocna.Volne(Svet, x, z, Spolu.Duchovia.Where(d => d.Vidno).Select(d => d.Druhy.P), out var nx, out var nz, out var yaw)) return; if (Math.Cos(yaw - (smer ?? Math.Atan2(-(z - nz), x - nx))) < 0) yaw += Math.PI; /* bez smeru sa otočí k zadanému bodu */ Vodic.Postav(nx, nz, yaw); Sledovacia.Nove(Vodic); Obraz.Presun(); }
 
         void Update() => Krok(Mathf.Min(Time.deltaTime, .1f));
         public void Krok(float dt)
         {
             if (Vodic == null) return; if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true) Spat(); // na Androide je to tlačidlo Späť
-            if (VMenu) Menu.Citaj(); if (VMenu) { Kresli(dt); Menu.Ukaz(rozohrana, Ovladanie.Ticho, Obrazky[obrazok]); } else { var v = Ovladanie.Citaj(dt); if (VMenu) v = default; Krok(dt, v); Ovladanie.Ukaz(v, dt); }
+            if (VMenu) Menu.Citaj(); Spolu.Krok(); // v spoločnej hre svet beží, aj keď je hráč v menu
+            if (VMenu) { if (Spolu.Bezi) Vodic.Krok(dt, default); Kresli(dt); Menu.Ukaz(rozohrana, Ovladanie.Ticho, Obrazky[obrazok]); } else { var v = Umely ?? Ovladanie.Citaj(dt); if (VMenu) v = default; Krok(dt, v); Ovladanie.Ukaz(v, dt); }
             if (!Application.isEditor) Plynulost(Time.unscaledDeltaTime);
         }
         public void Krok(float dt, Vstup v) { Vodic.Krok(dt, v); Kresli(dt); Vodic.Auto.Poloha(Vodic.Auto.Ram, out var p, out _); Ovladanie?.PriSklade(Svet.Stavby.PriSklade(p.x, p.z)); Zvuk?.Krok(dt, Vector3.Distance(Kamera.transform.position, Prevod.P(p))); }
-        void Kresli(float dt) { Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform); Odsun(dt); auto.Svetla = Ovladanie != null && Ovladanie.Svetla; Obraz.Kresli(Kamera, dt); auto.Kresli(dt); Lano(); }
+        void Kresli(float dt) { Sledovacia.Krok(dt, Vodic, Svet, Kamera.transform); Odsun(dt); auto.Svetla = Ovladanie != null && Ovladanie.Svetla; Obraz.Kresli(Kamera, dt); auto.Kresli(dt); Lano(); Spolu?.Kresli(dt); }
 
         /// Posunie obraz doľava, aby auto nebolo za panelom s nákladom.
         void Odsun(float dt) { float c = VMenu ? -Menu.Zakryte : Ovladanie?.Zakryte ?? 0; if (posun == 0 && c == 0) return; posun = Mathf.MoveTowards(posun, c, dt * 1.5f); Kamera.ResetProjectionMatrix(); if (posun == 0) return; var m = Kamera.projectionMatrix; m.m02 += posun; Kamera.projectionMatrix = m; }
@@ -86,10 +86,10 @@ namespace Dolina
 #if UNITY_STANDALONE && !UNITY_EDITOR
         /// Skúška zostavenej hry: Dolina.exe -snimka subor.png ju odfotí a skončí.
         System.Collections.IEnumerator Snimka(string kam) { for (int i = 0; i < 120; i++) yield return null; ScreenCapture.CaptureScreenshot(kam); for (int i = 0; i < 30; i++) yield return null; Application.Quit(); }
-        void OnEnable() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-snimka"); if (i > 0) StartCoroutine(Snimka(a[i + 1])); }
+        void OnEnable() { SkuskaSpolu.Skus(gameObject); var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-snimka"); if (i > 0) StartCoroutine(Snimka(a[i + 1])); }
 #endif
         void OnApplicationPause(bool p) { if (p) Uloz(); }
         void OnApplicationQuit() => Uloz();
-        void OnDestroy() => Vodic?.Dispose();
+        void OnDestroy() { Spolu?.Odid(); Spolu?.Hladaj(false); Vodic?.Dispose(); }
     }
 }

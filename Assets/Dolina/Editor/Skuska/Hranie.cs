@@ -63,7 +63,8 @@ namespace Dolina.Editor
                 case 1850: Tuk("menu 6x6g"); break; case 1870: Tuk("menu korba1"); break;
                 case 1880: Over("v menu vybraté 6x6g s valníkom", v.Zostava.Podvozok.Id == "6x6g" && v.Zostava.KorbaId == "valnik"); Odfot("hranie-menu"); Tuk("menu hotovo"); break;
                 case 1890: Tuk("menu nastavenia"); break; case 1900: Tuk("menu zvuk"); break; case 1910: Over("zvuk prepnutý v nastaveniach", !hra.Ovladanie.Ticho); Tuk("menu späť"); break;
-                case 1920: Tuk("menu nová"); break;
+                case 1915: Tuk("menu spolu"); break; case 1918: Over("strana Hrať spolu hľadá hry", hra.Spolu.Hry.Count == 0 && !hra.Spolu.Bezi); Odfot("hranie-spolu"); Tuk("menu spolu späť"); break;
+                case 1922: Tuk("menu nová"); break;
                 case 1940: v.Auto.Poloha(v.Auto.Ram, out var m2, out _); Over("nová jazda začala na odpočívadle", !hra.VMenu && Math.Abs(m2.x + 670.8) < 1 && hra.Zvuk.Miesac.Hlasitost == 1); Prst(7, "plyn", default, B); break;
                 case 2150: Over($"6x6g ide {v.Auto.Rychlost * 3.6:0} km/h", v.Auto.Rychlost > 2); Prst(7, null, default, E); break;
                 case 2160: Debug.Log($"SKUSKA hranie hotové, chýb {chyb}"); EditorUtility.audioMasterMute = false; SessionState.SetBool(Kluc, false); PlayerPrefs.DeleteAll(); EditorApplication.Exit(chyb == 0 ? 0 : 1); break;
