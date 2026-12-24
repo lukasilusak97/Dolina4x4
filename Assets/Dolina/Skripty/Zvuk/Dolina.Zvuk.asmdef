@@ -1,0 +1,1 @@
+{ "name": "Dolina.Zvuk", "rootNamespace": "Dolina.Zvuk", "references": ["Dolina.Svet", "Dolina.Vozidla", "Unity.Mathematics"], "allowUnsafeCode": false }
