@@ -57,6 +57,8 @@ namespace Dolina.Vozidla
             Naklad = new Naklad(this); NasadKorbu(korba);
         }
         public string KorbaId => Korba?.id ?? "bez";
+        /// Korby na výber v poradí, posledná možnosť je bez korby.
+        public string KorbaPodla(int i) => i < Rozmery.korby.Length ? Rozmery.korby[i].id : i == Rozmery.korby.Length ? "bez" : null;
         /// Nasadí korbu a prenesie na ňu náklad, ktorý sa zmestí. Neznáma korba znamená základnú.
         public void NasadKorbu(string id) { Korba = id == "bez" ? null : Rozmery.korby.FirstOrDefault(k => k.id == id) ?? Rozmery.korby[0]; Naklad.Uloz(Naklad.Veci); }
         public List<Kvader> Kabina => Rozmery.trup.Select(t => new Kvader { X0 = t.h[0], X1 = t.h[1], Y0 = t.h[2], Y1 = t.h[3], W = t.h[4], WHore = t.h[5] }).ToList();

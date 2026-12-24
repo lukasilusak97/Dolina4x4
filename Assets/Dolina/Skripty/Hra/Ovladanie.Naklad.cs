@@ -13,12 +13,11 @@ namespace Dolina
         const int Najviac = 5; // miest na korbe aj korieb pre jedno vozidlo
         RectTransform navijat, naklad, bodky; Image imNavijat; Text vaha; readonly Tlacidlo[] tKorby = new Tlacidlo[Najviac], tMiesta = new Tlacidlo[Najviac], tVeci = new Tlacidlo[4]; readonly Image[] volne = new Image[Najviac], pipy = new Image[Najviac]; readonly Text[] nazvy = new Text[4], vahy = new Text[4]; readonly Image[,] zaberie = new Image[4, 3]; Stavby.Sklad sklad;
         public Func<bool> Navijak; public Action<string> Korba; public Action ZmenaNakladu; public Action<bool> NakladOtvoreny; public bool Naklada => naklad.gameObject.activeSelf;
-        static readonly Color Slaba = new(244 / 255f, 241 / 255f, 232 / 255f, .14f);
 
         void PostavNaklad()
         {
             navijat = Kus("navíjať", jazda, new Vector2(1, 0), -18, 118, 76, 76, Panel, 18); Ikona(navijat, "navijat", 42, Biela); imNavijat = navijat.GetComponent<Image>(); navijat.gameObject.SetActive(false);
-            bodky = Novy("miesta", jazda, 0, 1, 24, -60, 100, 9); for (int i = 0; i < Najviac; i++) pipy[i] = Kus("miesto", bodky, new Vector2(0, .5f), i * 19, 0, 16, 8, Slaba, 4).GetComponent<Image>();
+            bodky = Novy("miesta", jazda, 0, 1, 86, -60, 100, 9); for (int i = 0; i < Najviac; i++) pipy[i] = Kus("miesto", bodky, new Vector2(0, .5f), i * 19, 0, 16, 8, Slaba, 4).GetComponent<Image>();
             for (int i = 0; i < Najviac; i++) { int n = i; var r = Kus("korba" + i, garaz, new Vector2(0, 0), 10 + i * 77, 8, 72, 72, Color.clear, 14); var t = tKorby[i] = new Tlacidlo { R = r, Pozadie = r.GetComponent<Image>(), Znak = Ikona(r, "korba_4x4_bez", 60, Biela), Okraj = 0 }; t.Stlac = () => { string id = KorbaPodla(n); if (id == null || id == v.Zostava.KorbaId) return; if (Stoji) Korba?.Invoke(id); else Nejde(t); }; tlacidla.Add(t); }
 
             const float W = 352, B = (W - 32) / 2; naklad = Kus("náklad", plocha, new Vector2(1, .5f), -12, 0, W, 364, Panel, 22); Vector2 lh = new(0, 1);
@@ -35,7 +34,7 @@ namespace Dolina
         }
         static void Kam(RectTransform r, float x, float y) { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1); r.anchoredPosition = new Vector2(x, y); }
         bool Stoji => Math.Abs(v.Auto.Rychlost) < .6;
-        string KorbaPodla(int i) { var k = v.Zostava.Rozmery.korby; return i < k.Length ? k[i].id : i == k.Length ? "bez" : null; }
+        string KorbaPodla(int i) => v.Zostava.KorbaPodla(i);
         TypNakladu Naklad4(int i) => sklad != null && i < sklad.ma.Length ? Vozidla.Naklad.Typ(sklad.ma[i]) : null;
         void Zmen(Action<Naklad> f) { f(v.Zostava.Naklad); ZmenaNakladu?.Invoke(); UkazVeci(); }
         /// Tlačidlo krátko zasvieti načerveno: teraz sa to nedá.
@@ -44,7 +43,7 @@ namespace Dolina
         void OtvorNaklad() { if (Stoji && sklad != null) Naklad(true); else Nejde(tNaklad); }
         public void Naklad(bool a) { if (naklad.gameObject.activeSelf == a) return; naklad.gameObject.SetActive(a); jazda.gameObject.SetActive(!a); if (a) UkazVeci(); NakladOtvoreny?.Invoke(a); }
         /// Šírka panela v podiele obrazu; o jeho polovicu sa auto posunie, aby ho panel nezakryl.
-        public float Zakryte => naklad.gameObject.activeSelf ? (naklad.sizeDelta.x + 12) / ((RectTransform)platno.transform).rect.width : 0;
+        public float Zakryte => naklad.gameObject.activeSelf ? (naklad.sizeDelta.x + 12) / SirkaPlatna : 0;
 
         static string Tony(double kg) => (kg / 1000).ToString(kg < 1000 ? "0.00" : "0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " t";
         void UkazKorby()
