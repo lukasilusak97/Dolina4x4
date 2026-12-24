@@ -1,0 +1,1 @@
+{ "name": "Dolina.Svet", "rootNamespace": "Dolina.Svet", "references": ["Unity.Mathematics"], "allowUnsafeCode": true, "autoReferenced": true }

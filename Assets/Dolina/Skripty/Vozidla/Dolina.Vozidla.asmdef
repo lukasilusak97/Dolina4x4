@@ -1,0 +1,1 @@
+{ "name": "Dolina.Vozidla", "rootNamespace": "Dolina.Vozidla", "references": ["Dolina.Svet", "Box3D.Runtime", "Unity.Mathematics"], "allowUnsafeCode": true, "autoReferenced": true }

@@ -1,0 +1,44 @@
+using System;
+
+namespace Dolina.Vozidla
+{
+    /// Čo práve drží hráč.
+    public struct Vstup { public double Volant; public bool Plyn, Brzda; }
+
+    /// Jazda jedného auta: z ovládania hráča, motora a prevodovky spraví povely pre fyziku. Nič nekreslí, preto sa dá skúšať aj bez obrazu.
+    public class Vodic : IDisposable
+    {
+        public readonly Zostava Zostava; public readonly Auto Auto; public readonly Riadenie Riadenie; public readonly Prevodovka Prevodovka = new(); public readonly Klucik Motor = new();
+        public bool Vsetky, Uzavierky, NavijakBezi; public int Low; public double Volant, Rychlost; // Low: stupeň redukcie -1, 0, 1; Rychlost: čo chce plyn
+        readonly Povely p = new(); bool plynPredtym; double prevrateny;
+        public bool Jazdi => Motor.Stav == StavMotora.Bezi; public double Prevrateny => prevrateny;
+        public bool HnaneVsetky => Vsetky || Zostava.Typ.Awd == Vybava.Stale;
+
+        public Vodic(Zostava z, Svet.Krajina svet) { Zostava = z; Auto = new Auto(z.Podvozok, svet, z.Kabina); Riadenie = new Riadenie(z.Podvozok); p.Capy = Riadenie.Ciel; }
+        public void Dispose() => Auto.Dispose();
+        public void Postav(double x, double z, double yaw)
+        {
+            Riadenie.Vynuluj(); Rychlost = Volant = prevrateny = 0; Auto.Postav(x, z, yaw); Auto.Naloz(Zostava.Telesa); p.Rychlost = 0; p.Dobieha = true; p.Neutral = p.Brzda = false; p.Tah = 1;
+            for (int i = 0; i < 30; i++) Auto.Posun(1 / 60.0, p); Riadenie.Krok(.016, 0, Auto);
+        }
+
+        public void Krok(double dt, Vstup v)
+        {
+            Volant += (v.Volant - Volant) * Math.Min(1, dt * 7); bool ide = Motor.Krok(dt), g = ide && v.Plyn, b = v.Brzda; double r = Auto.Rychlost; var t = Zostava.Typ; var G = Prevodovka.Volba; if (v.Plyn && !plynPredtym) Motor.Nastartuj(Zostava.Motor); plynPredtym = v.Plyn; // nové stlačenie plynu naštartuje, ťah príde, až keď motor beží
+            Prevodovka.Krok(dt, t, Vsetky && t.Awd == Vybava.Volba, Low, Auto.OtackyMotora * Zostava.Podvozok.Koleso, r, Auto.Tah, g, Zostava.Podvozok.Nakladiak ? .5 : .35); double top = Prevodovka.Max;
+            if (G == Volic.N) Rychlost = r; // motor je odpojený, brzda ide priamo na kolesá
+            else if (G == Volic.R && g) Rychlost = Rychlost > 0 ? Math.Max(0, Rychlost - 9 * dt) : Math.Max(-Prevodovka.Spiatocka, Rychlost - 2.4 * dt);
+            else if ((G != Volic.A || !ide) && b) Rychlost = Rychlost > 0 ? Math.Max(0, Math.Min(Rychlost, Math.Max(r, 0) + 1) - 9 * dt) : Math.Min(0, Math.Max(Rychlost, Math.Min(r, 0) - 1) + 9 * dt); // v R, L a H brzda len brzdí
+            else if (g) Rychlost = Rychlost < 0 ? Math.Min(0, Rychlost + 9 * dt) : Math.Min(Math.Min(top, Rychlost + (G == Volic.L ? 2.2 : t.Zrychlenie) * dt), Math.Max(r, 0) + 4.5);
+            else if (b) Rychlost = Rychlost > .3 ? Math.Max(0, Math.Min(Rychlost, Math.Max(r, 0) + 1) - 9 * dt) : Math.Max(-Prevodovka.Spiatocka, Rychlost - 2.4 * dt); // v A sa po zastavení brzdou cúva
+            else Rychlost = Math.Abs(r) < .15 || Auto.Drzi > 0 ? 0 : r;
+            bool dobieha = !g && !b, navija = NavijakBezi && Auto.Lano != null && (ide || t.SamostatnyNavijak); if (Auto.Lano != null) Auto.Lano.Taha = navija;
+            if (navija && ide && dobieha && G != Volic.N) { Rychlost = Auto.Lano.Vpredu ? .7 : -.7; dobieha = false; } // pri navíjaní sa kolesá pomaly točia spolu s autom
+            if (Rychlost > top && G != Volic.N) Rychlost -= 5 * dt;
+            p.Rychlost = Rychlost; p.Tah = Prevodovka.Tah; p.Dobieha = dobieha; p.Neutral = Prevodovka.Neutral; p.Brzda = b; p.Vsetky = HnaneVsetky; p.Redukcia = Prevodovka.Pomaly;
+            p.UzavZad = t.Uzavierky == Vybava.Stale || Uzavierky && Prevodovka.Pomaly; p.UzavPred = p.UzavZad && HnaneVsetky;
+            Auto.Svet.Kolaje.Stred(Auto.Ram.P.x + Auto.Zem.Ox, Auto.Ram.P.z + Auto.Zem.Oz); Auto.Posun(dt, p); Riadenie.Krok(dt, Volant * (.35 + .65 * Math.Abs(Volant)) / (1 + r / 7.5 * (r / 7.5)), Auto); // jemný stred volantu a menšie natočenie v rýchlosti
+            prevrateny = Auto.Vzpriamene < .35 ? prevrateny + dt : 0;
+        }
+    }
+}
