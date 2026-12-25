@@ -61,9 +61,9 @@ Shader "Dolina/Telo"
                 #endif
                 return o;
             }
-            // vrstvy: lak, plast, plát, odliatok, kov, látka, sklo, chladič, ryhovaný plech, hrdza, blato, guma
-            static const float DLZKA[12] = { 1.1, .25, .9, .40, .55, .16, .075, .10, .45, .70, .85, .30 }; // koľko metrov zaberie jedno opakovanie povrchu
-            static const half KOV[12] = { 0., 0., 0., .55, 1., 0., 0., .8, .9, 0., 0., 0. };
+            // vrstvy: lak, plast, plát, odliatok, kov, látka, sklo, chladič, ryhovaný plech, hrdza, blato, guma, drevo
+            static const float DLZKA[13] = { 1.1, .25, .9, .40, .55, .16, .075, .10, .45, .70, .85, .30, 1.872 }; // koľko metrov zaberie jedno opakovanie povrchu
+            static const half KOV[13] = { 0., 0., 0., .55, 1., 0., 0., .8, .9, 0., 0., 0., 0. };
             // okolie v odraze: čím drsnejší povrch, tým rozmazanejší prechod medzi zemou a oblohou
             half3 Okolie(float3 r, half drs) { half s = smoothstep(-.12 - drs * .8, .10 + drs * .8, r.y); return lerp(lerp(half3(.070, .060, .044), Nebo(normalize(float3(r.x, max(r.y, .02), r.z))), s), ZOblohy(r) + .02, drs * drs); }
             half4 frag(F i, bool vpredu : SV_IsFrontFace) : SV_Target
@@ -93,7 +93,8 @@ Shader "Dolina/Telo"
                 #if !defined(_OBR)
                 if (_Stary > .5 && L == 0) // starý lak: vyblednutý, na hranách a dole prehrdzavený
                 {
-                    float3 q = i.lp + _Stary; float v = Sum(q.xy * 3.1 + q.z * 2.3) * .55 + Sum(q.zy * 5.3 + q.x * 3.7) * .45, d = Sum(q.xy * 31. + q.z * 23.) * .55 + Sum(q.zy * 57. + q.x * 41.) * .45, e = Sum(q.xy * 13. + q.z * 17.), r = v * .30 + d * .40 + e * .30 + .13 * saturate(1.15 - i.lp.y) + .15 * (1. - i.z.a) - .085; half sv = dot(c, half3(.3, .59, .11));
+                    float3 q = i.lp + _Stary, w = abs(i.ln); w *= w; w *= w; w /= w.x + w.y + w.z; // škvrny sa nanášajú kolmo na každú stenu, inak by sa na kapote ťahali do šmúh
+                    float2 g = w.x > .5 ? q.zy : w.y > .5 ? q.xz : q.xy; float v = Sum(q.zy * 6.1) * w.x + Sum(q.xz * 6.1 + 7.) * w.y + Sum(q.xy * 6.1 + 3.) * w.z, e = Sum(q.zy * 27. + 5.) * w.x + Sum(q.xz * 27.) * w.y + Sum(q.xy * 27. + 9.) * w.z, d = Sum(g * 118.), r = v * .36 + e * .30 + d * .34 + .10 * saturate(1.10 - i.lp.y) + .12 * (1. - i.z.a) - .118; half sv = dot(c, half3(.3, .59, .11));
                     c = lerp(c, lerp(sv.xxx, half3(.30, .28, .25), .35), .22 + .25 * (half)v); c *= .86 + .24 * (half)d; stare = smoothstep(.57, .615, r); hrdza = r > .635; c = lerp(c, half3(.085, .062, .046), stare * .7);
                 }
                 #endif
@@ -113,11 +114,11 @@ Shader "Dolina/Telo"
                   } }
                 #endif
                 if (P != 10) { half f = saturate(film * .75 + gd * .5); c = lerp(c, mc * 1.15, f); drs = lerp(drs, lerp(.92, .5, _BlatoP.z), f); kov *= 1. - f; }
-                half zrkadlo = i.d.x < -.5 && i.d.z > .5 && M > .05; if (zrkadlo > .5) { c *= .06; drs = 1.; } // spätné zrkadlo: samo tmavé, ukáže len okolie
-                float3 rr = reflect(V, n), h = normalize(_Slnko - V); half li = i.d.w * Tien(Web(i.w)), nl = saturate(dot(n, _Slnko)), nv = saturate(-dot(n, V)); half3 dif = c * (1. - kov), F0 = lerp(half3(.04, .04, .04), c, kov);
+                half zrkadlo = i.d.x < -.5 && i.d.z > .5 && M > .05; if (zrkadlo > .5) { c *= .01; drs = 1.; } // spätné zrkadlo: samo tmavé, ukáže len okolie
+                float3 rr = reflect(V, n), h = normalize(_Slnko - V); half li = i.d.w * Tien(Web(i.w)), nl = saturate(dot(n, _Slnko)) * (1. - zrkadlo), nv = saturate(-dot(n, V)); half3 dif = c * (1. - kov), F0 = lerp(half3(.04, .04, .04), c, kov);
                 float a1 = max(drs * drs, .03), a2 = a1 * a1, nh = saturate(dot(n, h)), lh = saturate(dot(_Slnko, h)), d2 = nh * nh * (a2 - 1.) + 1.00001; half lesk = min(a2 / (d2 * d2 * max(.1, lh * lh) * (a1 * 4. + 2.)), 24.); half fr = 1. - nv; fr *= fr; fr *= fr;
                 half ao = i.z.a * (.55 + .45 * i.z.a); half3 o = (dif + F0 * lesk) * SLNKO * (nl * li) + dif * ao * (ZOblohy(n) + lerp(half3(.05, .045, .035), half3(.17, .19, .20), n.y * .5 + .5));
-                o += Okolie(rr, drs) * lerp(F0, max(1. - drs, F0), fr) * ((.45 + .55 * li) * saturate(ao * (1.2 + .4 * drs)) / (a2 + 1.)) + i.z.rgb + zrkadlo * Odraz(rr) * .8 + (dif + F0 * .4) * Svetla(i.w, n); return half4(Von(o, i.hm), 1.);
+                o += Okolie(rr, drs) * lerp(F0, max(1. - drs, F0), fr) * ((.45 + .55 * li) * saturate(ao * (1.2 + .4 * drs)) / (a2 + 1.)) + i.z.rgb + zrkadlo * VZrkadle(i.w, rr) * 1.5 + (dif + F0 * .4) * (1. - zrkadlo) * Svetla(i.w, n); return half4(Von(o, i.hm), 1.);
             }
             ENDHLSL
         }

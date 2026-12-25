@@ -1,4 +1,4 @@
-# Zloží povrchy áut a stavieb z CC0 materiálov (ambientCG, Poly Haven) do dvoch obrázkov s 12 vrstvami, 4 stĺpce x 3 riadky:
+# Zloží povrchy áut a stavieb z CC0 materiálov (ambientCG, Poly Haven) do dvoch obrázkov s 13 vrstvami vedľa seba:
 #   laky.png   farba; vrstvy 0 až 8 násobia farbu vrcholu, 9 až 11 (hrdza, blato, guma) majú vlastnú
 #   lakyn.png  R, G normála (OpenGL), B drsnosť
 # Použitie: python -I nastroje/materialy.py <priečinok s textúrami> <koreň projektu>
@@ -83,9 +83,16 @@ V.append((np.clip(ac('Rust009', 'Color') * np.float32([.72, .70, .75]), 0, 1), n
 V.append((ph('brown_mud_03', 'Diffuse') * (.45 + .55 * ph('brown_mud_03', 'arm')[..., :1]), norm(ph('brown_mud_03', 'nor_gl')), drs(ph('brown_mud_03', 'arm')[..., 1], .8)))
 V.append((sivy(ac('Rubber004', 'Color'), .8, .85), norm(ac('Rubber004', 'NormalGL'), 1.2), drs(ac('Rubber004', 'Roughness')[..., 0], .82)))
 
-A, B = np.zeros((N * 3, N * 4, 3), np.uint8), np.zeros((N * 3, N * 4, 3), np.uint8)
+# 12 drevo: 13 dosiek na 1,872 m, posunuté tak, aby kresba sadla na dosky korby (škára vo výške 1,271 m)
+def dosky(c):
+    return np.roll(c, -27, 0)
+
+
+V.append((np.clip(dosky(ph('weathered_brown_planks', 'Diffuse')) * 1.9, 0, 1), dosky(norm(ph('weathered_brown_planks', 'nor_gl'), 1.4)), dosky(drs(ph('weathered_brown_planks', 'arm')[..., 1], .82))))
+
+A, B = np.zeros((N, N * len(V), 3), np.uint8), np.zeros((N, N * len(V), 3), np.uint8)
 for i, (c, n, r) in enumerate(V):
-    y, x = i // 4 * N, i % 4 * N
+    y, x = 0, i * N
     A[y:y + N, x:x + N] = np.round(np.clip(c, 0, 1) * 255)
     B[y:y + N, x:x + N] = np.round(np.dstack([n, r]) * 255)
 Image.fromarray(A).save(f'{KOREN}/Assets/Dolina/Textury/laky.png')

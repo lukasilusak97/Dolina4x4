@@ -104,7 +104,13 @@ namespace Dolina.Editor
             // kapota: dolievanie, vypustenie, výmena
             foreach (var id in new[] { "4x4", "6x6g", "6x6", "8x8" })
             {
-                hra.NoveAuto(id, X, Z, Y); var st = hra.Auto; foreach (var q in hra.Park.Stroje) if (q != st) { q.Kapota = false; q.Postav(X - 30, Z, Y); } yield return 10; Tuk("vystupit"); yield return 10; Servis.Stary(0).H.CopyTo(st.Vodic.Servis.H, 0); se = st.Vodic.Servis; double3 Predok(double r) => st.Druhy.P + Dolina.Vozidla.V.Rot(st.Druhy.Q, new double3(st.Druhy.Obrys.X1 + r, 0, 0)); double3 Bod(string b) { var q = hra.Kreslene(st).Uzol("b_" + b).position; return new(q.x, q.y, -q.z); }
+                hra.NoveAuto(id, X, Z, Y); var st = hra.Auto; foreach (var q in hra.Park.Stroje) if (q != st) { q.Kapota = false; q.Postav(X - 30, Z, Y); } yield return 10; Tuk("vystupit"); yield return 10;
+                { // obchôdzka zblízka z výšky očí v bežiacej hre: svetlá, zrkadlá, škáry, korba
+                    var zs = st.Vodic.Zostava; if (id == "4x4") { st.Prestavaj(new Zostava(id, null, null, Casti.Stara)); yield return 60; } var ob = st.Druhy.Obrys; double3 Na(double x, double y, double z) => st.Druhy.P + Dolina.Vozidla.V.Rot(st.Druhy.Q, new double3(x, y, z)); int cis = 0;
+                    foreach (var (sx, sz, ky, kx, kz) in new[] { (ob.X0 - 1.0, .35, .85, ob.X0, .1), (ob.X0 - .9, -.5, .9, ob.X0, -.45), (ob.X1 + 1.0, .5, 1.0, ob.X1, .35), (ob.X1 + 1.0, -.5, 1.0, ob.X1, -.35), (-.55, -ob.W - .75, 1.35, .75, -ob.W), (1.5, -ob.W - .8, 1.2, .75, -.5), (1.5, ob.W + .8, 1.2, .75, .5), (ob.X0 + .4, ob.W + .8, 1.1, ob.X0 + .7, ob.W) }) { var kd = Na(sx, 0, sz); Peso(kd.x, kd.z, Na(kx, ky, kz)); yield return 8; Odfot($"obchodzka-{id}-{++cis}"); }
+                    if (id == "4x4") { st.Prestavaj(zs); yield return 30; }
+                }
+                Servis.Stary(0).H.CopyTo(st.Vodic.Servis.H, 0); se = st.Vodic.Servis; double3 Predok(double r) => st.Druhy.P + Dolina.Vozidla.V.Rot(st.Druhy.Q, new double3(st.Druhy.Obrys.X1 + r, 0, 0)); double3 Bod(string b) { var q = hra.Kreslene(st).Uzol("b_" + b).position; return new(q.x, q.y, -q.z); }
                 var pr = Predok(.7); Peso(pr.x, pr.z, Predok(-.4) + new double3(0, .6, 0)); yield return 8; Over($"{id}: pri predku je kapota: {BodyText}", Najdi("bod kapota")); Tuk("bod kapota"); yield return 50; Over($"{id}: kapota je otvorená, body {BodyText}", st.Kapota && new[] { "olej", "chladiaca", "ostrekovac", "brzdova", "bateria", "filter", "vypustit" }.All(q => hra.Body.Any(w => w.Ikona == q))); Odfot("kapota-" + id);
                 if (id is "6x6g" or "8x8") continue; { hra.Park.Tovary.Vykonaj(0, Ukon.Poloz, hra.VRuke?.Id ?? -1, hra.Chodec.P, 0, hra.Chodec.P); hra.Park.Tovary.Veci.Clear(); }
                 for (int i = 0; i < 6; i++)

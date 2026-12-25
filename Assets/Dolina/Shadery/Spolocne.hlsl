@@ -47,6 +47,14 @@ half3 Odraz(float3 r)
 {
     float2 s = r.xz / max(length(r.xz), .01); float les = .10 + .16 * SumL(s * 22.) + .06 * SumL(s * 90.); half3 z = lerp(half3(.045, .038, .026), half3(.020, .026, .017), smoothstep(-.12, .02, r.y)); return lerp(z, Nebo(float3(r.x, max(r.y, .02), r.z)), smoothstep(les - .03, les + .03, r.y));
 }
+// spätné zrkadlo: zem za autom so štrkom a trávou, okraj lesa s kmeňmi a obloha
+half3 VZrkadle(float3 w, float3 r)
+{
+    float2 s = r.xz / max(length(r.xz), .01); float a = atan2(s.y, s.x), les = .13 + .10 * SumL(float2(a * 9., 3.)) + .11 * SumL(float2(a * 34., 11.)) + .04 * SumL(float2(a * 120., 5.));
+    float t = 1.5 / max(-r.y, .015); float2 q = w.xz + r.xz * t; float d = saturate(t / 45.), sum = Sum(q * .35) * .5 + lerp(Sum(q * 3.1), .5, saturate(t / 30.)) * .5;
+    half3 zem = lerp(half3(.085, .070, .046), half3(.055, .062, .026), smoothstep(.45, .7, Sum(q * .11 + 4.))) * (.1 + 1.8 * sum), strom = half3(.022, .031, .017) * (.5 + SumL(float2(a * 60., r.y * 14.)));
+    return lerp(lerp(lerp(zem, half3(.05, .052, .036), d), strom, smoothstep(-.035, -.01, r.y)), Nebo(float3(r.x, max(r.y, .02), r.z)), smoothstep(les - .02, les + .02, r.y));
+}
 // blato na aute: d je množstvo v danej výške, von farba, tenký povlak a hrubá vrstva
 float BlatoVo(float y, float4 a, float4 b, float4 p) { float f = clamp((y - p.w) / p.x, 0., .999) * 7.; float h[8] = { a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w }; int k = (int)f; return lerp(h[k], h[min(k + 1, 7)], frac(f)); }
 void Blato(float3 lp, float d, float vlhko, out half3 c, out float film, out float vrstva)

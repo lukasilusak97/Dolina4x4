@@ -4,11 +4,14 @@
 # Použitie: blender --background <kópia vozidla-v017.blend> --python nastroje/blender/pickup.py [-- uloz]
 import bpy, bmesh, math, os, sys
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from doplnky import OSI, B, Stavba, kusy, mat, obal
 
-LAK, GUMA, PLAST, TMAVY, KOV, CHROM, SKLO = mat('#a8762a', 1, lesk=38), mat('#17181a', 2), mat('#2b2d2e', 2), mat('#0b0c0c', 2), mat('#8f9496', 5, lesk=60), mat('#c3c8c9', 5, lesk=150), mat('#dfe8ea', 0, 0, 90, 1)
+# sklo zrkadla má vlastný odtieň: mat() vracia hotový materiál rovnakého mena a ten by nemal lesk
+LAK, GUMA, PLAST, TMAVY, KOV, CHROM, SKLO = mat('#a8762a', 1, lesk=38), mat('#17181a', 2), mat('#2b2d2e', 2), mat('#0b0c0c', 2), mat('#8f9496', 5, lesk=60), mat('#c3c8c9', 5, lesk=150), mat('#dfe8eb', 0, 0, 90, 1)
+DREVO = mat('#ffffff', 13)
 KOLESO, OBLUK = (1.3, .47), .535  # stred oblúka blatníka a jeho polomer
 
 
@@ -29,10 +32,14 @@ def bok(x, y):
     return z + (.082 * (1 - hl(OBLUK + .015, OBLUK + .15, d)) * (1 - hl(1.56, 1.715, x)) if x > .72 else 0)
 
 
+def blatnik_y(x):
+    return 1.250 - .012 * max(0, (x - 1.5) / .3) ** 2
+
+
 def kapota_y(x, z):
-    a = abs(z) / .585
-    y = 1.447 - .045 * (x - .72) - .16 * max(0, (x - 1.64) / .16) ** 2.2
-    return y - .035 * a * a - .135 * hl(.86, 1.02, a) + .022 * (1 - hl(.27, .33, abs(z))) * hl(.74, .86, x) * (1 - .6 * hl(1.55, 1.75, x))
+    a, zaklad = abs(z) / .585, 1.447 - .045 * (x - .72)
+    bok_ = (zaklad - .035 - blatnik_y(x) + .016) / hl(.86, 1.02, 1)  # bočná hrana sa ponorí do žliabka za blatníkom, do motora nevidno
+    return zaklad - .16 * max(0, (x - 1.64) / .16) ** 2.2 - .035 * a * a - bok_ * hl(.86, 1.02, a) + .022 * (1 - hl(.27, .33, abs(z))) * hl(.74, .86, x) * (1 - .6 * hl(1.55, 1.75, x))
 
 
 def strecha_y(x, z):
@@ -162,6 +169,7 @@ class Plech(Stavba):
 
     def objekt(s, nazov, kol, rodic, **vlast):
         bmesh.ops.remove_doubles(s.bm, verts=s.bm.verts, dist=1e-4)
+        von(s.bm)
         me = bpy.data.meshes.new(nazov)
         s.bm.to_mesh(me)
         for m in s.maty:
@@ -175,14 +183,51 @@ class Plech(Stavba):
         return o
 
 
+def von(bm):
+    """Každý kus otočí tou stranou von, z ktorej je viac voľného miesta, inak by sa tiene v škárach napiekli z rubu."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    strom, stred, bolo = BVHTree.FromBMesh(bm), B(.1, 1.0, 0), set()
+    for f0 in list(bm.faces):
+        if f0 in bolo:
+            continue
+        kus, zas = [], [f0]
+        bolo.add(f0)
+        while zas:
+            f = zas.pop()
+            kus.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in bolo:
+                        bolo.add(g)
+                        zas.append(g)
+        body = 0.
+        for f in kus[::max(1, len(kus) // 60)]:
+            c, n = f.calc_center_median(), f.normal
+            for k in (1, -1):
+                volne = sum(strom.ray_cast(c + n * k * .003, (n * k + d * .8).normalized(), 3.)[0] is None for d in (Vector((0, 0, 0)), Vector((1, 0, 0)), Vector((-1, 0, 0)), Vector((0, 1, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((0, 0, -1))))
+                body += k * volne * f.calc_area()
+            body += (1.5 if n.dot(c - stred) > 0 else -1.5) * f.calc_area()
+        if body < 0:
+            bmesh.ops.reverse_faces(bm, faces=kus)
+
+
+def krivka(P, n=6):
+    """Hladká dráha cez body P."""
+    P = [Vector(p) for p in P]
+    Q = [P[0] * 2 - P[1], *P, P[-1] * 2 - P[-2]]
+    o = [((b * 2) + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) / 2 for a, b, c, d in zip(Q, Q[1:], Q[2:], Q[3:]) for t in [i / n for i in range(n)]]
+    return o + [P[-1]]
+
+
 # ---------- stavba ----------
 def karoseria(s):
     A = lambda y: CELO0.x + (CELO1.x - CELO0.x) * (y - CELO0.y) / (CELO1.y - CELO0.y)  # x čelného stĺpika vo výške y
     ZAD, R = -.468, .045
     dvere = zaobli([(-.355, .842), (.628, .842), (.640, 1.36), (.640 - .02, 1.40), (A(1.915) - .062, 1.915), (-.355, 1.915)], [.05, .04, .03, .02, .05, .05])
     okno = zaobli([(-.275, 1.435), (.548, 1.435), (A(1.862) - .125, 1.862), (-.275, 1.862)], [.035, .03, .04, .045])
-    stena = [(ZAD + R, .80), (.675, .80), (.690, 1.385), (A(1.95) - .012, 1.95), (ZAD + R, 1.95)]
-    spara = [(p.x, p.y) for p in odsad(zahusti([Vector(p) for p in dvere], .05), -.007 if plocha2([Vector(p) for p in dvere]) > 0 else .007)]
+    stena = [(ZAD + R, .80), (.682, .80), (.682, 1.25), (.690, 1.385), (A(1.95) - .012, 1.95), (ZAD + R, 1.95)]
+    spara = [(p.x, p.y) for p in odsad(zahusti([Vector(p) for p in dvere], .05), -.003 if plocha2([Vector(p) for p in dvere]) > 0 else .003)]
     for q in (1, -1):
         f = lambda x, y, d=0.: (x, y, (bok(x, y) + d) * q)
         von = q
@@ -190,7 +235,7 @@ def karoseria(s):
         s.plech(lambda x, y: f(x, y, .001), dvere, LAK, [okno], .058, von, lemy=[.03, .035])
         s.pas([f(p[0], p[1], -.034) for p in spara], [[f(p[0] * .97 + .004, .0288 + p[1] * .98, -.036) for p in spara]], TMAVY, True)  # zárubňa v škáre
         s.profil([f(p.x, p.y, -.006) for p in zahusti(okno, .05)], .0105, GUMA, 8, True)  # tesnenie okna
-        s.profil([f(x, 1.415, .005) for x in [-.34 + i * .096 for i in range(11)]], .009, GUMA, 6)  # stierka skla
+        s.profil([f(x, 1.415, .005) for x in [-.34 + i * .0935 for i in range(11)]], .009, GUMA, 6)  # stierka skla
         # kľučka v miske, zámok a pánty
         s.plech(lambda x, y: f(x, y, .0035), zaobli([(-.31, 1.275), (-.155, 1.275), (-.155, 1.345), (-.31, 1.345)], .02), PLAST, krok=.04, von=von, lem=.008)
         s.oblina(-.297, -.170, 1.300, 1.324, q * .838, q * .853, CHROM, .008)
@@ -206,6 +251,8 @@ def karoseria(s):
         s.roh([f(A(y) - .012 + .008 * (1 - i / (n - 1)), y) for i, y in enumerate(Y)], [(A(y) + .012, y, q * (bok(0, y) + .001)) for y in Y], [(A(y), y, q * (bok(0, y) - .040)) for y in Y], LAK)
         Y = [.80 + 1.15 * i / 22 for i in range(23)]
         s.roh([f(ZAD + R, y) for y in Y], [f(ZAD, y) for y in Y], [(ZAD, y, q * (bok(0, y) - R)) for y in Y], LAK)
+        Y = [.80 + .075 * i for i in range(8)]
+        s.pas([f(.655, y, -.018) for y in Y], [[f(.715, y, -.018) for y in Y]], TMAVY)  # za škárou medzi dverným stĺpikom a blatníkom
         blatnik(s, q, f)
         zrkadlo(s, q)
     # čelný rám: u je z, v ide po skle nahor
@@ -224,18 +271,22 @@ def karoseria(s):
     # strecha: hladká klenba s piatimi prelismi, okraj zahnutý do žliabka
     s.plech(lambda x, z: (x, strecha_y(x, z), z), zaobli([(-.497, -.762), (.447, -.752), (.447, .752), (-.497, .762)], .09, 8), LAK, krok=.045, von=-1, lem=.012)
     # torpédo pod čelným sklom s mriežkou nasávania
-    s.plech(lambda x, z: (x, 1.395 - (x - .69) * .15, z), zaobli([(.672, -.560), (.765, -.560), (.765, .560), (.672, .560)], .02), PLAST, krok=.07, von=-1, lem=.05)
+    s.plech(lambda x, z: (x, 1.395 - (x - .69) * .15, z), zaobli([(.672, -.490), (.765, -.490), (.765, .490), (.672, .490)], .02), PLAST, krok=.07, von=-1, lem=.02)
     for i in range(17):
         z = -.40 + i * .05
         s.oblina(.700, .735, 1.392, 1.401, z - .016, z + .016, TMAVY, .003, 1)
-    s.oblina(.668, .682, 1.20, 1.40, -.79, .79, TMAVY, .003, 1)
-    for q in (1, -1):  # plech pod stĺpikom medzi blatníkom a kapotou
-        g = lambda z, y: (.722 + .03 * hl(1.36, 1.24, y) - .035 * hl(.76, .82, z), y, z * q)
-        s.plech(g, zaobli([(.55, 1.235), (.822, 1.235), (.812, 1.392), (.55, 1.405)], [0, .01, .03, 0]), LAK, krok=.035, von=-q, lem=.05)
+    s.oblina(.668, .682, 1.20, 1.40, -.79, .79, LAK, .003, 1)
+    for q in (1, -1):  # plech medzi blatníkom, kapotou a stĺpikom, okolo rohu prejde do boku
+        g = lambda z, y: (.722 + .03 * hl(1.36, 1.24, y), y, z * q)
+        s.plech(g, [(.594, 1.235), (.775, 1.235), (.775, 1.392), (.594, 1.401)], LAK, krok=.035, von=-q, lem=.012, skos=.001)
+        Y = [1.190, 1.212, *[1.235 + .0195 * i for i in range(9)]]
+        K = lambda y: [Vector((.679, y, q * (bok(.69, min(y, 1.369)) - .001))) * (1 - t) ** 2 + Vector((g(0, y)[0], y, q * bok(.69, min(y, 1.369)))) * 2 * t * (1 - t) + Vector(g(.775, y)) * t * t for t in [i / 6 for i in range(7)]]
+        s.pas(K(Y[0]), [K(y) for y in Y[1:]], LAK)
+        s.pas([*K(Y[-1])[::-1][:-1][::-1], *[Vector(g(z, 1.391 + (.775 - z) * .05)) for z in (.71, .65, .594)]], [[(.688, 1.396, q * z) for z in (.790, .785, .780, .775, .770, .765, .71, .65, .594)]], LAK)
 
 
 def blatnik(s, q, f):
-    X0, X1, Y1 = .700, 1.720, 1.195
+    X0, X1, Y1 = .688, 1.720, 1.195
     # bočná plocha s oblúkom kolesa
     n = 26
     a0, a1 = math.pi - math.asin((.80 - KOLESO[1]) / OBLUK), math.asin((.875 - KOLESO[1]) / OBLUK)
@@ -246,17 +297,14 @@ def blatnik(s, q, f):
     # hrana a vrch blatníka
     m = 25
     X = [X0 + (X1 - X0) * i / (m - 1) for i in range(m)]
-    h = lambda x: 1.250 - .012 * max(0, (x - 1.5) / .3) ** 2
+    h = blatnik_y
     b = lambda x: bok(x, Y1)
     A, R, C = [f(x, Y1) for x in X], [(x, h(x), q * (b(x) - .004)) for x in X], [(x, h(x), q * (b(x) - .060)) for x in X]
     s.roh(A, R, C, LAK, 6)
-    s.pas(C, [[(x, h(x) + .004, q * (b(x) * .5 + .30)) for x in X], [(x, h(x), q * .597) for x in X], [(x, h(x) - .03, q * .592) for x in X]], LAK)
+    s.pas(C, [[(x, h(x) + .004, q * (b(x) * .5 + .30)) for x in X], [(x, h(x), q * .597) for x in X], [(x, h(x) - .006, q * .592) for x in X], [(x, 1.200, q * .590) for x in X], [(x, 1.194, q * .583) for x in X], [(x, 1.194, q * .548) for x in X], [(x, 1.212, q * .542) for x in X]], LAK)  # vnútri odtokový žliabok pod kapotou
     # skrutky na vrchu, mriežka vetrania, výstuha
     for x in (.80, 1.05, 1.30, 1.55, 1.69):
         s.valec((x, h(x) - .002, q * .625), (x, h(x) + .007, q * .625), .008, .007, KOV, 6)
-    for i in range(5):
-        y = 1.085 + i * .017
-        s.oblina(.745, .850, y, y + .009, q * (bok(.8, y) - .003), q * (bok(.8, y) + .005), TMAVY, .003, 1) if q < 0 else None
     # zaoblený predný roh k maske a jeho guľatý vrch
     Y = [.875, .90, .95, 1.0, 1.05, 1.1, 1.15, Y1]
     x2, v = maska_x(OKRAJ), h(X1)
@@ -279,11 +327,24 @@ def maska_x(z):
 
 
 def zrkadlo(s, q):
-    s.oblina(.592, .672, 1.440, 1.700, q * .940, q * 1.130, PLAST, .035, 5)
-    s.oblina(.586, .594, 1.462, 1.678, q * .958, q * 1.112, SKLO, .003, 1)
-    for y0, y1 in ((1.655, 1.625), (1.485, 1.455)):
-        s.profil([(.560, y1, q * .800), (.590, y1 + .004, q * .845), (.625, y0, q * .915), (.632, y0, q * .960)], .0095, PLAST, 8)
-    s.oblina(.525, .600, 1.425, 1.655, q * .792, q * .806, PLAST, .006, 1)
+    """Kryt s vypuklým chrbtom, sklo zapustené v ráme, rúrkový držiak s dvoma pätkami na ráme dverí."""
+    Z, Y = 1.050, 1.565
+    def slucka(x, d):
+        a, b = .090 - d, .130 - d
+        return [(x, Y + p.y, q * (Z + p.x)) for p in zaobli([(-a, -b), (a, -b), (a, b), (-a, b)], max(.012, .034 - d * .6), 6)]
+    s.pas(slucka(.6000, .0095), [slucka(.5900, .0090), slucka(.5875, .0060), slucka(.5890, .0015), slucka(.5940, 0), slucka(.6200, .0010), slucka(.6400, .0080), slucka(.6540, .0220), slucka(.6620, .0420), slucka(.6650, .0700)], PLAST, True)
+    s.pridaj(slucka(.6650, .0700), [tuple(range(len(slucka(0, 0))))], PLAST, True)
+    s.plech(lambda z, y: (.5985 - .0070 * (1 - (((z - Z) / .09) ** 2 + ((y - Y) / .13) ** 2) / 2), y, q * z), zaobli([(Z - .0825, Y - .1225), (Z + .0825, Y - .1225), (Z + .0825, Y + .1225), (Z - .0825, Y + .1225)], .0305, 6), SKLO, krok=.03, von=-q, lem=.001, skos=.0005)
+    hore, dole = (.492, 1.640), (.566, 1.470)
+    P = [(x, y, q * (bok(x, y) + d)) for (x, y), d in ((hore, .004), (hore, .030))] + [(.565, 1.655, q * .885), (.622, 1.655, q * .925), (.634, 1.630, q * .934), (.634, 1.565, q * .934), (.634, 1.500, q * .934), (.624, 1.475, q * .925), (.600, 1.472, q * .885)] + [(x, y, q * (bok(x, y) + d)) for (x, y), d in ((dole, .030), (dole, .004))]
+    s.profil(krivka(P, 5), .0085, PLAST, 10)
+    for x, y in (hore, dole):  # pätka so skrutkami
+        b = bok(x, y)
+        s.oblina(x - .017, x + .017, y - .030, y + .030, q * (b - .004), q * (b + .009), PLAST, .004, 2)
+        for d in (-.021, .021):
+            s.valec((x, y + d, q * (b + .008)), (x, y + d, q * (b + .012)), .0055, .0050, KOV, 6)
+    for y in (1.520, 1.610):  # objímka na rúrke
+        s.oblina(.620, .648, y - .012, y + .012, q * .922, q * .970, PLAST, .005, 2)
 
 
 def maska(s):
@@ -364,6 +425,9 @@ for k in kusy(bm):
     if je:
         prec += len(k)
         bmesh.ops.delete(bm, geom=k, context='VERTS')
+for v in bm.verts:  # zadné ťažné oká spod svetiel na priečnik vedľa značky
+    if v.co.x < -1.98 and .385 < abs(v.co.y) < .415 and .75 < v.co.z < .85:
+        v.co.y, v.co.z = v.co.y - math.copysign(.075, v.co.y), v.co.z - .020
 for v in bm.verts:  # smerovky z hrany blatníka na masku
     if 1.74 < v.co.x < 1.82 and .74 < abs(v.co.y) < .83 and 1.06 < v.co.z < 1.15:
         v.co.x, v.co.y = v.co.x - .012, v.co.y - math.copysign(.085, v.co.y)
@@ -405,6 +469,74 @@ kapota(s)
 o = s.objekt('4x4.kapota.001', kol, uk, pickup=1)
 bpy.context.view_layer.update()
 o.data.transform(uk.matrix_world.inverted() @ ram.matrix_world)
+# --- sériové nasávanie v blatníku kopíruje jeho plochu ---
+o = next(o for o in kol.all_objects if o.name == '4x4.cast_snorchel_0.001')
+s = Plech()
+f = lambda x, y, d=0.: (x, y, bok(x, y) + d)
+ram_ = lambda d: zaobli([(.920 + d, 1.066 + d), (1.100 - d, 1.066 + d), (1.100 - d, 1.176 - d), (.920 + d, 1.176 - d)], .018)
+s.plech(lambda x, y: f(x, y, .013), ram_(0), PLAST, [ram_(.012)], krok=.03, lem=.012, skos=.002)
+s.plech(lambda x, y: f(x, y, .007), ram_(.010), TMAVY, krok=.03, lem=.003, skos=.001)
+for i in range(5):
+    y = 1.084 + i * .0185
+    s.pas([f(x, y, .0140) for x in [.931 + i * .0226 for i in range(8)]], [[f(x, y + .009, .0115) for x in [.931 + i * .0226 for i in range(8)]], [f(x, y + .0100, .0070) for x in [.931 + i * .0226 for i in range(8)]]], PLAST)
+docas = s.objekt('nasavanie', kol, ram)
+bpy.context.view_layer.update()
+docas.data.transform(o.matrix_world.inverted() @ ram.matrix_world)
+o.data = docas.data
+bpy.data.objects.remove(docas)
+
+# --- rovnaká chyba na ostatných autách: zadné ťažné oká cez cúvacie svetlá ---
+for a, x0, x1, y0, y1, dz in (('6x6', -4.53, -4.36, 1.12, 1.28, .11), ('8x8', -4.38, -4.21, 1.12, 1.28, .11), ('6x6g', -3.58, -3.45, .83, .96, .11)):
+    o = bpy.data.objects[a + '.ram.001']
+    r = next(q for q in bpy.data.collections[a].all_objects if q.get('uzol') == 'ram')
+    M = r.matrix_world.inverted() @ o.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.transform(M)
+    for k in kusy(bm):
+        b = obal(k)
+        f = next((f for v in k for f in v.link_faces), None)
+        if f and o.data.materials[f.material_index].name.startswith('lak') and x0 < b[0] and b[1] < x1 and y0 < b[2] and b[3] < y1 and .42 < min(abs(b[4]), abs(b[5])) and max(abs(b[4]), abs(b[5])) < .48:
+            for v in k:
+                v.co.y, v.co.z = v.co.y - math.copysign(dz, v.co.y), v.co.z - .02
+    bm.transform(M.inverted())
+    bm.to_mesh(o.data)
+    bm.free()
+
+# --- korba: skutočné dosky, skosené hrany, skrutky ---
+kor = next(o for o in kol.all_objects if o.get('meno') == 'korba_zakladna' and o.type == 'MESH')
+M = v_rame(kor)
+bm = bmesh.new()
+bm.from_mesh(kor.data)
+bm.transform(M)
+s = Plech()
+for k in kusy(bm):
+    x0, x1, y0, y1, z0, z1 = obal(k)
+    f = next((f for v in k for f in v.link_faces), None)
+    meno = kor.data.materials[f.material_index].name if f else ''
+    if meno.startswith('lak'):
+        if z1 - z0 > 1:
+            z0, z1 = min(z0, -.807), max(z1, .807)
+        elif x1 - x0 > 1:
+            x0, x1 = -2.168, -.628
+        s.oblina(x0, x1, y0, y1, z0, z1, DREVO, .004, 1)
+        bmesh.ops.delete(bm, geom=k, context='VERTS')
+    elif meno.startswith('plat') and y0 > 1.12 and y1 < 1.43 and .27 < y1 - y0 < .30:  # zvislý pás: štyri skrutky do dosiek
+        for y in (1.165, 1.233, 1.309, 1.377):
+            if x1 - x0 < .02:
+                e = -1 if x0 < -1.5 else 1
+                x = x0 if e < 0 else x1
+                s.valec((x - e * .001, y, (z0 + z1) / 2), (x + e * .006, y, (z0 + z1) / 2), .0085, .0070, KOV, 8)
+            else:
+                e = 1 if z0 > 0 else -1
+                z = z1 if e > 0 else z0
+                s.valec(((x0 + x1) / 2, y, z - e * .001), ((x0 + x1) / 2, y, z + e * .006), .0085, .0070, KOV, 8)
+hrany = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_length() > .012 and e.calc_face_angle(0) > 1.2 and all(len(f.verts) == 4 for f in e.link_faces)]
+bmesh.ops.bevel(bm, geom=hrany, offset=.003, segments=1, affect='EDGES', profile=.5, material=-1, clamp_overlap=True)
+bm.transform(M.inverted())
+bm.to_mesh(kor.data)
+bm.free()
+s.objekt('4x4.ram.korba_zakladna.dosky', kol, ram, pickup=1, meno='korba_zakladna')
 for o in kol.all_objects:
     if o.get('pickup'):
         print('PICKUP', o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), 'trojuholníkov')

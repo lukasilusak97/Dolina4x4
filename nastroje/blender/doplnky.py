@@ -14,7 +14,7 @@ def lin(h):
 
 
 def mat(farba, vrstva=0, svetlo=0, lesk=0, cisty=0, obr=None):
-    vrstvy = ['telo', 'lak', 'plast', 'plat', 'odliatok', 'kov', 'latka', 'sklo', 'chladic', 'ryhy']
+    vrstvy = ['telo', 'lak', 'plast', 'plat', 'odliatok', 'kov', 'latka', 'sklo', 'chladic', 'ryhy', 'hrdza', 'blato', 'guma', 'drevo']
     meno = ' '.join([obr or vrstvy[vrstva], farba] + ([f'svetlo{svetlo}'] if svetlo else []) + (['cisty'] if cisty else []))
     m = bpy.data.materials.get(meno)
     if m:
