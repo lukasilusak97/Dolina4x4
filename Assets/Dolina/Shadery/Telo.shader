@@ -1,6 +1,6 @@
 Shader "Dolina/Telo"
 { // auto a stavby: farba a druh povrchu sú vo vrcholoch, blato sa lepí podľa výšky nad zemou
-    Properties { _Obr ("Obrázok", 2D) = "white" {} _Laky ("Povrchy", 2DArray) = "" {} _Farba ("Farba", Color) = (1,1,1,1) _Stary ("Starý lak", Float) = 0 [Enum(UnityEngine.Rendering.CullMode)] _Strany ("Strany", Float) = 0 }
+    Properties { _Obr ("Obrázok", 2D) = "white" {} _Laky ("Povrchy", 2DArray) = "" {} _LakyN ("Normály a drsnosť", 2DArray) = "" {} _Farba ("Farba", Color) = (1,1,1,1) _Stary ("Starý lak", Float) = 0 [Enum(UnityEngine.Rendering.CullMode)] _Strany ("Strany", Float) = 0 }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" "RenderType" = "Opaque" }
@@ -9,7 +9,7 @@ Shader "Dolina/Telo"
         #pragma multi_compile_local _ _OBR
         #pragma multi_compile_local _ _PNEU _PRUZINA
         #include "Spolocne.hlsl"
-        TEXTURE2D(_Obr); SAMPLER(sampler_Obr); TEXTURE2D_ARRAY(_Laky); SAMPLER(sampler_Laky);
+        TEXTURE2D(_Obr); SAMPLER(sampler_Obr); TEXTURE2D_ARRAY(_Laky); SAMPLER(sampler_Laky); TEXTURE2D_ARRAY(_LakyN); SAMPLER(sampler_LakyN);
         CBUFFER_START(UnityPerMaterial)
         float4 _Obr_ST; half4 _Farba; float _Strany; float4 _BlatoA, _BlatoB, _BlatoP; half4 _Ziara[32]; float4 _Kab[3], _KabA, _KabB, _KabS; float _Stary; // BlatoP: výška vrchu, kolesá, vlhkosť, výška zeme pod autom
         CBUFFER_END
@@ -51,47 +51,73 @@ Shader "Dolina/Telo"
             #pragma multi_compile_local _ _BLATO
             #pragma multi_compile_local _ _VYREZ // nápis s priehľadným okolím
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
-            struct F { float4 c : SV_POSITION; float3 w : TEXCOORD0; half3 n : TEXCOORD1; half3 f : TEXCOORD2; float3 lp : TEXCOORD3; half3 ln : TEXCOORD4; half4 hm : TEXCOORD5; half4 d : TEXCOORD6; half3 z : TEXCOORD7; float2 uv : TEXCOORD8; };
+            struct F { float4 c : SV_POSITION; float3 w : TEXCOORD0; half3 n : TEXCOORD1; half3 f : TEXCOORD2; float3 lp : TEXCOORD3; half3 ln : TEXCOORD4; half4 hm : TEXCOORD5; half4 d : TEXCOORD6; half4 z : TEXCOORD7; float2 uv : TEXCOORD8; };
             F vert(A v)
             {
-                F o; float3 n; Tvar(v, o.w, n); o.n = n; o.c = TransformWorldToHClip(Web(o.w)); o.f = FastSRGBToLinear(v.f.rgb) * _Farba.rgb; o.lp = v.p; o.ln = v.n; o.hm = Hmla(o.w); int l = (int)(v.d.x * 255. + .5) - 1; if (l == 3) o.f *= .5; // kov odráža menej rozptýleného svetla
-                o.d = half4(l, v.d.z, v.d.w, Mraky(o.w)); o.z = _Ziara[(int)(v.d.y * 255. + .5) & 31].rgb; o.uv = v.uv;
+                F o; float3 n; Tvar(v, o.w, n); o.n = n; o.c = TransformWorldToHClip(Web(o.w)); o.f = FastSRGBToLinear(v.f.rgb) * _Farba.rgb; o.lp = v.p; o.ln = v.n; o.hm = Hmla(o.w); int l = (int)(v.d.x * 255. + .5) - 1;
+                o.d = half4(l, v.d.z, v.d.w, Mraky(o.w)); o.z = half4(_Ziara[(int)(v.d.y * 255. + .5) & 31].rgb, v.f.a); /* a: koľko oblohy bod vidí */ o.uv = v.uv;
                 #if defined(_PRUZINA)
-                o.f = _Farba.rgb; o.d.xyz = half3(-1, .15, 0); o.z = 0; o.lp = float3(v.p.x * 2., v.p.y, 0); o.ln = half3(0, 1, 0);
+                o.f = _Farba.rgb; o.d.xyz = half3(-1, .15, 0); o.z = half4(0, 0, 0, 1); o.lp = float3(v.p.x * 2., v.p.y, 0); o.ln = half3(0, 1, 0);
                 #endif
                 return o;
             }
-            static const float DLZKA[9] = { .9, .20, .55, .30, .36, .42, .075, .10, .15 }; // koľko metrov zaberie jedno opakovanie povrchu
+            // vrstvy: lak, plast, plát, odliatok, kov, látka, sklo, chladič, ryhovaný plech, hrdza, blato, guma
+            static const float DLZKA[12] = { 1.1, .25, .9, .40, .55, .16, .075, .10, .45, .70, .85, .30 }; // koľko metrov zaberie jedno opakovanie povrchu
+            static const half KOV[12] = { 0., 0., 0., .55, 1., 0., 0., .8, .9, 0., 0., 0. };
+            // okolie v odraze: čím drsnejší povrch, tým rozmazanejší prechod medzi zemou a oblohou
+            half3 Okolie(float3 r, half drs) { half s = smoothstep(-.12 - drs * .8, .10 + drs * .8, r.y); return lerp(lerp(half3(.070, .060, .044), Nebo(normalize(float3(r.x, max(r.y, .02), r.z))), s), ZOblohy(r) + .02, drs * drs); }
             half4 frag(F i, bool vpredu : SV_IsFrontFace) : SV_Target
             {
-                half3 n = normalize(i.n) * (vpredu ? 1. : -1.), c = i.f; half M = i.d.y; float3 V = normalize(i.w - _Kam.xyz);
-                #if defined(_OBR)
-                half4 ob = SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv); c *= ob.rgb; i.z *= ob.rgb;
-                #if defined(_VYREZ)
-                clip(ob.a - .5);
-                #endif
-                #else
-                { half3 a = abs(i.ln); int l = max(0, (int)(i.d.x + .5)); float2 uv = (a.x >= a.y && a.x >= a.z ? i.lp.zy : a.y >= a.z ? i.lp.xz : i.lp.xy) * float2(1., -1.) / DLZKA[l]; half3 t = SAMPLE_TEXTURE2D_ARRAY(_Laky, sampler_Laky, uv, l).rgb; if (i.d.x > -.5) c *= t;
-                  if (_Stary > .5 && abs(i.d.x) < .5) // starý lak: vyblednutý, na hranách a dole prehrdzavený
-                  {
-                      float3 q = i.lp + _Stary; float v = Sum(q.xy * 3.1 + q.z * 2.3) * .55 + Sum(q.zy * 5.3 + q.x * 3.7) * .45, d = Sum(q.xy * 31. + q.z * 23.) * .55 + Sum(q.zy * 57. + q.x * 41.) * .45, r = v * .62 + d * .38 + .16 * saturate(1.25 - i.lp.y); half h = smoothstep(.60, .66, r), okraj = smoothstep(.55, .60, r) * (1. - h); half sv = dot(c, half3(.3, .59, .11));
-                      c = lerp(c, lerp(sv.xxx, half3(.30, .28, .25), .35), .30 + .25 * (half)v); c *= .82 + .30 * (half)d; c = lerp(c, half3(.075, .055, .042), okraj * .6); c = lerp(c, lerp(half3(.085, .031, .012), half3(.155, .058, .021), (half)d), h); M *= lerp(.35, .04, h);
-                  } }
-                #endif
+                half strana = vpredu ? 1. : -1.; half3 n = normalize(i.n) * strana, c = i.f; half M = i.d.y, drs = .85, kov = 0.; float3 V = normalize(i.w - _Kam.xyz); int L = (int)(i.d.x + 1.5) - 1; half film = 0., gd = 0.; bool hrdza = false; half3 mc = 0.;
                 #if defined(_BLATO)
                 if (i.d.z < .5)
                 {
-                    float d = BlatoVo(i.w.y, _BlatoA, _BlatoB, _BlatoP), film, gd; half3 mc;
+                    float d = BlatoVo(i.w.y, _BlatoA, _BlatoB, _BlatoP), f1, g1;
                     { float4 u = float4(Web(i.w), 1.); float3 l = float3(dot(_Kab[0], u), dot(_Kab[1], u), dot(_Kab[2], u)); float hore = _KabB.y + .16 * step(n.y, -.3); d *= 1. - step(_KabA.x, l.x) * step(_KabA.y, l.y) * step(_KabA.z, l.z) * step(l.y, hore) * step(l.z, _KabB.z) * step(l.x, _KabB.x) * step(dot(_KabS.xyz, l) + _KabS.w, 0.); } // vnútro kabíny
                     #if defined(_PNEU)
                     d = max(_BlatoP.y, d * .5);
                     #endif
-                    Blato(i.lp, d, _BlatoP.z, mc, film, gd); c = lerp(lerp(c, mc * 1.15, film * .75), mc, gd); M *= (1. - gd) * (1. - film * .6);
+                    Blato(i.lp, d, _BlatoP.z, mc, f1, g1); film = f1; gd = g1;
                 }
                 #endif
-                half zrkadlo = i.d.x < -.5 && i.d.z > .5 && M > .05; if (zrkadlo > .5) { c *= .06; M = 0.; } // spätné zrkadlo: samo tmavé, ukáže len okolie
-                half3 rr = reflect(V, n); half li = i.d.w * Tien(Web(i.w)); half3 o = c * (SLNKO * max(dot(n, _Slnko), 0.) * li * (1. - M * .5) + (ZOblohy(n) + lerp(half3(.05, .045, .035), half3(.17, .19, .20), n.y * .5 + .5)) * (1. - M * .5));
-                o += Nebo(normalize(half3(rr.x, max(rr.y, .02), rr.z))) * smoothstep(-.35, .25, rr.y) * (M * c * .5 + M * .03) + SLNKO * pow(max(dot(rr, _Slnko), 0.), 40.) * M * .25 * li + i.z + zrkadlo * Odraz(rr) * .8; o += c * Svetla(i.w, n) * (1. - M * .5); return half4(Von(o, i.hm), 1.);
+                #if defined(_OBR)
+                half4 ob = SAMPLE_TEXTURE2D(_Obr, sampler_Obr, i.uv); c *= ob.rgb; i.z.rgb *= ob.rgb; drs = lerp(.85, .5, M);
+                #if defined(_VYREZ)
+                clip(ob.a - .5);
+                #endif
+                #endif
+                #if defined(_PNEU)
+                if (L == 1) L = 11;
+                #endif
+                half stare = 0.;
+                #if !defined(_OBR)
+                if (_Stary > .5 && L == 0) // starý lak: vyblednutý, na hranách a dole prehrdzavený
+                {
+                    float3 q = i.lp + _Stary; float v = Sum(q.xy * 3.1 + q.z * 2.3) * .55 + Sum(q.zy * 5.3 + q.x * 3.7) * .45, d = Sum(q.xy * 31. + q.z * 23.) * .55 + Sum(q.zy * 57. + q.x * 41.) * .45, e = Sum(q.xy * 13. + q.z * 17.), r = v * .30 + d * .40 + e * .30 + .13 * saturate(1.15 - i.lp.y) + .15 * (1. - i.z.a) - .085; half sv = dot(c, half3(.3, .59, .11));
+                    c = lerp(c, lerp(sv.xxx, half3(.30, .28, .25), .35), .22 + .25 * (half)v); c *= .86 + .24 * (half)d; stare = smoothstep(.57, .615, r); hrdza = r > .635; c = lerp(c, half3(.085, .062, .046), stare * .7);
+                }
+                #endif
+                // jeden povrch na bod: hrubé blato prekryje hrdzu a tá lak, takže stačia dve čítania
+                int P = gd > .5 ? 10 : hrdza ? 9 : L;
+                #if defined(_OBR)
+                if (P != 10) P = -1;
+                #endif
+                #if !defined(_PRUZINA)
+                { half3 a = abs(i.ln); float2 g = float2(1., 1.) / DLZKA[max(P, 0)]; float3 dx = ddx(i.lp), dy = ddy(i.lp), T, B; float2 uv, ux, uy;
+                  if (a.x >= a.y && a.x >= a.z) { uv = i.lp.zy; ux = dx.zy; uy = dy.zy; T = float3(0, 0, 1); B = float3(0, 1, 0); } else if (a.y >= a.z) { uv = i.lp.xz; ux = dx.xz; uy = dy.xz; T = float3(1, 0, 0); B = float3(0, 0, 1); } else { uv = i.lp.xy; ux = dx.xy; uy = dy.xy; T = float3(1, 0, 0); B = float3(0, 1, 0); }
+                  if (P >= 0)
+                  {
+                      half3 t = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Laky, sampler_Laky, uv * g, P, ux * g, uy * g).rgb, m = SAMPLE_TEXTURE2D_ARRAY_GRAD(_LakyN, sampler_LakyN, uv * g, P, ux * g, uy * g).rgb; float2 k = (m.rg * 2. - 1.); drs = m.b; kov = KOV[P];
+                      if (P == 10) { c = t * lerp(1.15, .55, _BlatoP.z); drs = lerp(drs, .32, _BlatoP.z); k *= saturate(gd * 2. - 1.) * .6 + .4; } else if (P == 9) c = t * half3(.50, .60, .54); else { c *= t; drs = lerp(drs, drs * .55, M); }
+                      drs = lerp(drs, .85, stare * (P == 0)); n = normalize(n + Web(TransformObjectToWorldDir(T * k.x + B * k.y, false)) * strana * 1.1);
+                  } }
+                #endif
+                if (P != 10) { half f = saturate(film * .75 + gd * .5); c = lerp(c, mc * 1.15, f); drs = lerp(drs, lerp(.92, .5, _BlatoP.z), f); kov *= 1. - f; }
+                half zrkadlo = i.d.x < -.5 && i.d.z > .5 && M > .05; if (zrkadlo > .5) { c *= .06; drs = 1.; } // spätné zrkadlo: samo tmavé, ukáže len okolie
+                float3 rr = reflect(V, n), h = normalize(_Slnko - V); half li = i.d.w * Tien(Web(i.w)), nl = saturate(dot(n, _Slnko)), nv = saturate(-dot(n, V)); half3 dif = c * (1. - kov), F0 = lerp(half3(.04, .04, .04), c, kov);
+                float a1 = max(drs * drs, .03), a2 = a1 * a1, nh = saturate(dot(n, h)), lh = saturate(dot(_Slnko, h)), d2 = nh * nh * (a2 - 1.) + 1.00001; half lesk = min(a2 / (d2 * d2 * max(.1, lh * lh) * (a1 * 4. + 2.)), 24.); half fr = 1. - nv; fr *= fr; fr *= fr;
+                half ao = i.z.a * (.55 + .45 * i.z.a); half3 o = (dif + F0 * lesk) * SLNKO * (nl * li) + dif * ao * (ZOblohy(n) + lerp(half3(.05, .045, .035), half3(.17, .19, .20), n.y * .5 + .5));
+                o += Okolie(rr, drs) * lerp(F0, max(1. - drs, F0), fr) * ((.45 + .55 * li) * saturate(ao * (1.2 + .4 * drs)) / (a2 + 1.)) + i.z.rgb + zrkadlo * Odraz(rr) * .8 + (dif + F0 * .4) * Svetla(i.w, n); return half4(Von(o, i.hm), 1.);
             }
             ENDHLSL
         }

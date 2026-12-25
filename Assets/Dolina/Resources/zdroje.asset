@@ -25,6 +25,7 @@ MonoBehaviour:
   Ziara: {fileID: 4800000, guid: 7b82390bd4c3d884d9a3bdb0b69acd2e, type: 3}
   Povrchy: {fileID: 18700000, guid: 426096fabb7898947976e2fd9203a353, type: 3}
   Laky: {fileID: 18700000, guid: cb435efcecb7bf844a16ebcb249fedcd, type: 3}
+  LakyN: {fileID: 18700000, guid: f813251ed3c0111488a165cce5fe7a07, type: 3}
   Obrazky:
   - {fileID: 2800000, guid: 7e31f79d4eaf38349b931e73b8da37bb, type: 3}
   - {fileID: 2800000, guid: 825780fb6bbc150498589acc52431fc7, type: 3}

@@ -10,12 +10,12 @@ using UnityEngine.Rendering;
 namespace Dolina.Editor
 {
     /// Číta .dmodel, ktorý vyváža nastroje/blender/vyvoz.py. Formát je opísaný tam.
-    [ScriptedImporter(4, "dmodel")]
+    [ScriptedImporter(5, "dmodel")]
     public class DmodelImporter : ScriptedImporter
     {
         [Serializable] class Subor { public int vrcholov, indexov; public Uzol[] uzly; public Siet[] siete; }
         [Serializable] class Uzol { public string meno; public int rodic; public float[] p, q; }
-        [Serializable] class Siet { public string nazov, typ, obr, meno; public int uzol, drobne, priehladne, v0, nv, i0, ni; }
+        [Serializable] class Siet { public string nazov, typ, obr, meno; public int uzol, drobne, priehladne, v0, nv, i0, ni, v1, nv1, i1, ni1; }
         static readonly VertexAttributeDescriptor[] Popis = { new(VertexAttribute.Position), new(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), new(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4), new(VertexAttribute.TexCoord0, VertexAttributeFormat.UNorm8, 4), new(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2) };
 
         public override void OnImportAsset(AssetImportContext ctx)
@@ -25,8 +25,9 @@ namespace Dolina.Editor
             var hotove = new Dictionary<(int, int), Mesh>(); // rovnaké kolesá majú jednu sieť
             foreach (var x in s.siete)
             {
-                if (!hotove.TryGetValue((x.v0, x.i0), out var m)) { m = hotove[(x.v0, x.i0)] = new Mesh { name = x.nazov }; m.SetVertexBufferParams(x.nv, Popis); m.SetVertexBufferData(d, zv + x.v0 * 32, 0, x.nv * 32); var ix = new int[x.ni]; Buffer.BlockCopy(d, zi + x.i0 * 4, ix, 0, x.ni * 4); m.indexFormat = x.nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16; m.SetIndices(ix, MeshTopology.Triangles, 0); m.RecalculateBounds(); m.Optimize(); ctx.AddObjectToAsset(x.nazov, m); }
-                var g = new GameObject(x.nazov); g.transform.SetParent(x.uzol < 0 ? koren.transform : uzly[x.uzol], false); g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; siete.Add(new Model.Siet { Kresli = r, Tvar = m, Typ = x.typ, Obr = x.obr, Meno = x.meno, Drobne = x.drobne != 0, Priehladne = x.priehladne != 0 });
+                Mesh Tvar(string nazov, int v0, int nv, int i0, int ni) { if (hotove.TryGetValue((v0, i0), out var q)) return q; q = hotove[(v0, i0)] = new Mesh { name = nazov }; q.SetVertexBufferParams(nv, Popis); q.SetVertexBufferData(d, zv + v0 * 32, 0, nv * 32); var ix = new int[ni]; Buffer.BlockCopy(d, zi + i0 * 4, ix, 0, ni * 4); q.indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16; q.SetIndices(ix, MeshTopology.Triangles, 0); q.RecalculateBounds(); q.Optimize(); ctx.AddObjectToAsset(nazov, q); return q; }
+                var m = Tvar(x.nazov, x.v0, x.nv, x.i0, x.ni); var lahky = x.ni1 > 0 ? Tvar(x.nazov + ".dalej", x.v1, x.nv1, x.i1, x.ni1) : null;
+                var g = new GameObject(x.nazov); g.transform.SetParent(x.uzol < 0 ? koren.transform : uzly[x.uzol], false); g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; siete.Add(new Model.Siet { Kresli = r, Tvar = m, Lahky = lahky, Typ = x.typ, Obr = x.obr, Meno = x.meno, Drobne = x.drobne != 0, Priehladne = x.priehladne != 0 });
             }
             model.Siete = siete.ToArray(); model.Uzly = uzly; ctx.AddObjectToAsset("koren", koren); ctx.SetMainObject(koren);
         }

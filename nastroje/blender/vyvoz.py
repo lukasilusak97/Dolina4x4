@@ -1,10 +1,11 @@
 # Vyvezie modely z .blend do Unity (Assets/Dolina/Modely/<meno>.dmodel). Vyváža každú kolekciu s vlastnosťou "vyvoz".
 # Použitie: blender --background Modely/vozidla.blend --python nastroje/blender/vyvoz.py
 # Formát: u32 dĺžka JSON, JSON doplnený medzerami na násobok 4, vrcholy po 32 bajtoch, indexy u32. Súradnice sú už v sústave Unity (y hore, ľavotočivá).
-# Vrchol: poloha 3 x f32, normála 4 x s8, farba 4 x u8 (sRGB), údaje 4 x u8 (vrstva laku + 1, svetlo, lesk, bez blata), uv 2 x f32.
+# Vrchol: poloha 3 x f32, normála 4 x s8, farba 3 x u8 (sRGB) + zatienenie okolím u8, údaje 4 x u8 (vrstva laku + 1, svetlo, lesk, bez blata), uv 2 x f32.
 import bpy, json, os
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 KOREN = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CIEL = os.path.join(KOREN, 'Assets', 'Dolina', 'Modely')
@@ -23,7 +24,57 @@ def uzol_nad(o):
     return o
 
 
-def siet(o, uzol, deps):
+def luce(n=20):  # smery v pologuli okolo +z, hustejšie pri normále
+    i = np.arange(n) + .5
+    r, a = np.sqrt(i / n), i * 2.399963
+    return np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - i / n)], 1)
+
+
+LUCE = luce()
+
+
+def prekazky(objekty, deps):  # všetko, čo na aute stojí v základnej výbave; pneumatiky a sklo netienia
+    P, F = [], []
+    for o in objekty:
+        m = o.get('meno', '')
+        if o.type != 'MESH' or o.get('typ', 'telo') != 'telo' or o.get('obr', '') or m.startswith('cast_') or m.startswith('korba_') and not m.endswith('_zakladna') or o.get('priehladne', 0) or cast_nad(o):
+            continue
+        e = o.evaluated_get(deps)
+        me = e.to_mesh()
+        z = len(P)
+        P += [o.matrix_world @ v.co for v in me.vertices]
+        svieti = [bool(q and (q.get('svetlo', 0) or q.get('vrstva', 0) == 7)) for q in me.materials] or [False]  # sklá lámp netienia
+        F += [tuple(z + i for i in p.vertices) for p in me.polygons if not svieti[min(p.material_index, len(svieti) - 1)]]
+        e.to_mesh_clear()
+    return BVHTree.FromPolygons(P, F) if F else None
+
+
+def cast_nad(o):
+    while o:
+        if str(o.get('uzol', '')).startswith('cast_'):
+            return True
+        o = o.parent
+    return False
+
+
+def tienenie(P, N, strom, dosah):  # podiel oblohy, ktorý bod vidí, 0 až 1
+    kluce, ktory = np.unique(np.round(np.hstack([P * 500, N * 6])).astype(np.int32), axis=0, return_inverse=True)
+    prvy = np.zeros(len(kluce), int)
+    prvy[ktory.ravel()] = np.arange(len(P))
+    out = np.ones(len(kluce))
+    for k, i in enumerate(prvy):
+        n = N[i]
+        t = np.cross(n, (0, 0, 1) if abs(n[2]) < .9 else (1, 0, 0))
+        t /= np.linalg.norm(t)
+        smery, z, s = LUCE @ np.stack([t, np.cross(n, t), n]), Vector(P[i] + n * .006), 0.
+        for d in smery:
+            q = strom.ray_cast(z, Vector(d), dosah)[3]
+            s += 1. if q is None else (q / dosah) ** 1.5 * .8
+        out[k] = s / len(smery)
+    return out[ktory.ravel()]
+
+
+def siet(o, uzol, deps, strom=None, dosah=.6):
     e = o.evaluated_get(deps)
     me = e.to_mesh()
     me.calc_loop_triangles()
@@ -59,6 +110,22 @@ def siet(o, uzol, deps):
         a.data.foreach_get('color_srgb', k)
         c = c * k.reshape(-1, 4)[rohy if a.domain == 'CORNER' else vrch[rohy], :3]
     v['c'][:, :3], v['c'][:, 3], v['d'] = np.round(c * 255), 255, udaje[mat]
+    if strom and o.get('typ', 'telo') == 'telo' and not o.get('obr', ''):
+        W = np.array(uzol.matrix_world)
+        Pw, Nw = P @ W[:3, :3].T + W[:3, 3], N @ np.linalg.inv(W[:3, :3])
+        Nw /= np.maximum(np.linalg.norm(Nw, axis=1, keepdims=True), 1e-9)
+        # meria sa kúsok dnu od rohu plôšky, inak by veľkú podlahu začiernili jej štyri rohy v škárach; hladké susedné plôšky sa spriemerujú
+        np_ = len(me.polygons)
+        kolko = np.empty(np_, np.int32)
+        me.polygons.foreach_get('loop_total', kolko)
+        ktora = np.repeat(np.arange(np_), kolko)
+        Pr = Pw[vrch]
+        stred = np.stack([np.bincount(ktora, Pr[:, i], np_) for i in range(3)], 1) / kolko[:, None]
+        t = tienenie(Pr + (stred[ktora] - Pr) * .33, Nw, strom, dosah)
+        spolu = np.unique(np.hstack([vrch[:, None], np.round(N * 20).astype(np.int32)]), axis=0, return_inverse=True)[1].ravel()
+        t = (np.bincount(spolu, t) / np.bincount(spolu))[spolu]
+        t = np.maximum(t[rohy], .12)
+        v['c'][:, 3] = np.round(np.where((v['d'][:, 1] > 0) | (v['d'][:, 0] == 7), 1, t) * 255)
     if me.uv_layers.active:
         uv = np.empty(nl * 2, np.float32)
         me.uv_layers.active.data.foreach_get('uv', uv)
@@ -97,21 +164,41 @@ def vyvez(kol):
         r = uzol_nad(o.parent)
         p, q, _ = (ZRKADLO @ (r.matrix_world.inverted() @ o.matrix_world) @ ZRKADLO).decompose()
         ju.append({'meno': o['uzol'], 'rodic': kam.get(r, -1), 'p': [round(x, 6) for x in p], 'q': [round(x, 7) for x in (q.x, q.y, q.z, q.w)]})
-    js, V, I, nv, ni, rovnake = [], [], [], 0, 0, {}
+    js, V, I, nv, ni = [], [], [], 0, 0
+    auto = kol['vyvoz'] in ('4x4', '6x6', '6x6g', '8x8')
+    hotove = {}
+    strom = prekazky(vsetky, deps) if kol['vyvoz'] in ('4x4', '6x6', '6x6g', '8x8') else None
     for o in sorted((o for o in vsetky if o.type == 'MESH'), key=lambda o: o.name):
         u = uzol_nad(o.parent) or koren
-        d = siet(o, u, deps)
+        kluc = (o.data.name, len(o.modifiers) and o.name, *(round(x, 3) + 0. for r in u.matrix_world.inverted() @ o.matrix_world for x in r))
+        if kluc in hotove:
+            js.append({**hotove[kluc], 'nazov': o.name, 'uzol': kam.get(u, -1), 'meno': o.get('meno', '')})
+            continue
+        lahka = None
+        if auto and not o.get('obr', '') and o.get('typ', 'telo') != 'sklo':  # ľahká sieť na diaľku
+            dalej = o.modifiers.new('dalej', 'DECIMATE')
+            dalej.ratio = .30
+            bpy.context.view_layer.update()
+            deps = bpy.context.evaluated_depsgraph_get()
+            lahka = siet(o, u, deps, strom)
+            o.modifiers.remove(dalej)
+            bpy.context.view_layer.update()
+            deps = bpy.context.evaluated_depsgraph_get()
+        d = siet(o, u, deps, strom)
         if not d:
             continue
         v, i = d
         # rovnaké siete (kolesá) sú v súbore raz, dovoz z nich spraví jeden Mesh
-        kluc = (o.data.name, len(o.modifiers) and o.name, *(round(x, 3) + 0. for r in u.matrix_world.inverted() @ o.matrix_world for x in r))
-        v0, i0 = rovnake.setdefault(kluc, (nv, ni))
+        v0, i0 = nv, ni
         js.append({'nazov': o.name, 'uzol': kam.get(u, -1), 'typ': o.get('typ', 'telo'), 'obr': o.get('obr', ''), 'meno': o.get('meno', ''), 'drobne': o.get('drobne', 0), 'drsnost': o.get('drsnost', 1.0), 'priehladne': o.get('priehladne', 0), 'v0': v0, 'nv': len(v), 'i0': i0, 'ni': len(i)})
-        if v0 != nv or i0 != ni:
-            continue
+        hotove[kluc] = js[-1]
         V.append(v), I.append(i)
         nv, ni = nv + len(v), ni + len(i)
+        if lahka and len(lahka[1]) < len(i) * .8:
+            v, i = lahka
+            js[-1].update(v1=nv, nv1=len(v), i1=ni, ni1=len(i))
+            V.append(v), I.append(i)
+            nv, ni = nv + len(v), ni + len(i)
     j = json.dumps({'vrcholov': nv, 'indexov': ni, 'uzly': ju, 'siete': js}, ensure_ascii=False).encode()
     j += b' ' * (-len(j) % 4)
     os.makedirs(CIEL, exist_ok=True)
