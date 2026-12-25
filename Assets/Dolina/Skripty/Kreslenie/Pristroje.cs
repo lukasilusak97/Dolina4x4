@@ -27,7 +27,7 @@ namespace Dolina.Kreslenie
         public void Krok(double dt, double otacky, bool sedi, Vector4[] ziara)
         {
             cas = (cas + dt) % 1000; var s = v.Servis; var stav = v.Motor.Stav; bool bezi = v.Jazdi || otacky > .1, startuje = stav == StavMotora.Startuje, prud = (bezi || startuje || sedi) && s[Diel.Nabitie] > .01; if (startuje && !predtym) skuska = 1.2; predtym = startuje; skuska = Math.Max(0, skuska - dt);
-            double nafta = v.Palivo / v.Zostava.Typ.Nadrz, tlak = bezi ? (1.4 + 3.4 * Math.Min(1, otacky)) * Math.Min(1, s[Diel.Olej] / .25) * (.75 + .25 * s[Diel.CistotaOleja]) : 0;
+            double nafta = v.Palivo / v.Zostava.Nadrz, tlak = bezi ? (1.4 + 3.4 * Math.Min(1, otacky)) * Math.Min(1, s[Diel.Olej] / .25) * (.75 + .25 * s[Diel.CistotaOleja]) : 0;
             double volty = startuje ? 9.6 : bezi ? 12.4 + 1.8 * Math.Min(1, s[Diel.Bateria] / .3) : 10.6 + 2 * s[Diel.Nabitie]; if (v.Brzdi) vzduch -= dt * .25; if (bezi) vzduch += dt * .35; vzduch = V.Clamp(vzduch, 3.5, 5.2 + 2.8 * s[Diel.Brzdova]);
             foreach (var r in rucicky)
             {
@@ -35,9 +35,9 @@ namespace Dolina.Kreslenie
                 r.Hodnota += (V.Clamp(c, r.Od, r.Do) - r.Hodnota) * Math.Min(1, dt * r.Rychlo); otoc(r.Meno, Prevod.X(r.Uhol - 2 * r.Uhol * (r.Hodnota - r.Od) / (r.Do - r.Od)));
             }
             bool blik = cas % .7 < .35; void K(Kontrolka k, bool a) => Svieti[(int)k] = prud && (a || skuska > 0 && k <= Kontrolka.Motor);
-            K(Kontrolka.Bateria, !bezi || s.KontrolkaBaterie); K(Kontrolka.Olej, !bezi || s.KontrolkaOleja); K(Kontrolka.Teplota, s.KontrolkaTeploty && (s.Teplota < .9 || blik)); K(Kontrolka.Brzdy, s[Diel.Brzdova] < .25); K(Kontrolka.Filter, s[Diel.Filter] < .3); K(Kontrolka.Ostrekovac, s[Diel.Ostrekovac] < .1); K(Kontrolka.Nafta, nafta < .15); K(Kontrolka.Motor, s.Tah < .92 || s.JePrehriaty);
+            K(Kontrolka.Bateria, !bezi || s.KontrolkaBaterie); K(Kontrolka.Olej, !bezi || s.KontrolkaOleja); K(Kontrolka.Teplota, s.KontrolkaTeploty && (s.Teplota < .9 || blik)); K(Kontrolka.Brzdy, s[Diel.Brzdova] < .25); K(Kontrolka.Filter, s[Diel.Filter] < .3); K(Kontrolka.Ostrekovac, s[Diel.Ostrekovac] < .1); K(Kontrolka.Nafta, nafta < .15); K(Kontrolka.Motor, s.Tah < .92 || s.JePrehriaty || v.Zaplavenie > -.12 && blik);
             bool L(Svetlo q) => (v.Svetla & q) != 0; K(Kontrolka.Stretavacie, L(Svetlo.Stretavacie)); K(Kontrolka.Dialkove, L(Svetlo.Dialkove)); K(Kontrolka.Rampa, L(Svetlo.Rampa)); K(Kontrolka.Majak, L(Svetlo.Majak)); K(Kontrolka.Vystrazne, L(Svetlo.Vystrazne) && blik);
-            var u = v.Zostava.Typ.Uzavierky; K(Kontrolka.Uzavierky, u == Vybava.Stale || v.Uzavierky); K(Kontrolka.Pohon, v.HnaneVsetky); K(Kontrolka.Redukcia, v.Prevodovka.Volba == Volic.L);
+            K(Kontrolka.Uzavierky, v.Uzavierky); K(Kontrolka.Pohon, v.HnaneVsetky); K(Kontrolka.Redukcia, v.Prevodovka.Volba == Volic.L);
 
             bool noc = L(Svetlo.Stretavacie) || L(Svetlo.Dialkove); float z = noc ? 1 : 0; ziara[13] = prud ? new Vector4(1, .93f, .78f) * Mathf.Lerp(.25f, .55f, z) : default; ziara[14] = prud ? new Vector4(1, .20f, .06f) * Mathf.Lerp(.25f, .8f, z) : default; ziara[15] = prud ? new Vector4(1, .9f, .7f) * Mathf.Lerp(.35f, .6f, z) : default;
             for (int i = 0; i < Kontroliek; i++) ziara[Prva + i] = Svieti[i] ? Vector4.one * 1.5f : default;

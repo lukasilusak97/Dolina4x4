@@ -18,11 +18,11 @@ namespace Dolina.Vozidla
         const double Jadro = .35, Pruznost = 1.5; public readonly List<Druhy> Druhi = new(); public readonly List<Lano> LanaDruhych = new(); // laná, ktorými nás ťahajú iní
         public double Kg => D.Hmotnost + NakladKg; public Obrys Obrys { get; private set; } readonly Dictionary<int, (Body telo, Obrys obrys)> cudzie = new(); long kroky;
         /// Miesto na nárazníku, kam sa háči lano.
-        public double3 Hak(bool vpredu) => new((vpredu ? D.Predok + .62 : -(D.Zadok + .62)) * k, .74 * k, 0);
+        public double3 Hak(bool vpredu) => new((vpredu ? D.Predok + .62 : -(D.Zadok + .62)) * k, .74 * k + zdvih, 0);
         void PrepocitajObrys()
         {
-            double F = D.Predok * k, x0 = -(D.Zadok + .65) * k, x1 = (D.Predok + .65) * k, y1 = k; void Ber(IReadOnlyList<Kvader> t) { foreach (var h in t) { x0 = Math.Min(x0, F + h.X0); x1 = Math.Max(x1, F + h.X1); y1 = Math.Max(y1, h.Y1); } }
-            Ber(kabina); Ber(naklad); Obrys = new Obrys { X0 = x0, X1 = x1, Y0 = .45 * k, Y1 = y1, W = (D.Rozchod + .146) * k };
+            double F = D.Predok * k, x0 = -(D.Zadok + .65) * k, x1 = (D.Predok + .65) * k, y1 = k; void Ber(IReadOnlyList<Kvader> t) { foreach (var h in t) { x0 = Math.Min(x0, F + h.X0); x1 = Math.Max(x1, F + h.X1); y1 = Math.Max(y1, h.Y1 + zdvih); } }
+            Ber(kabina); Ber(naklad); Obrys = new Obrys { X0 = x0, X1 = x1, Y0 = .45 * k + zdvih, Y1 = y1, W = D.Rozchod * k + .146 * kw };
         }
 
         void BezCudzich() { foreach (var c in cudzie.Values) c.telo.Destroy(); cudzie.Clear(); }

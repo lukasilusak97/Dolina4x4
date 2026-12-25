@@ -26,13 +26,19 @@ namespace Dolina
             int n = 0; Tlacidlo Horne(string ikona, Action a, bool kazdy = false) { var r = Kus(ikona, kazdy ? jazda : riadi, ph, -16 - n++ * 60, -14, 52, 52, Panel, 16); var t = new Tlacidlo { R = r, Pozadie = r.GetComponent<Image>(), Znak = Ikona(r, ikona, 30, Biela), Stlac = a, Okraj = 4 }; tlacidla.Add(t); return t; }
             tVystup = Horne("vystupit", () => Vystup?.Invoke(), true); tMapa = Horne("mapa", () => Mapa(true), true); tPohlad = Horne("pohlad", () => Pohlad?.Invoke(), true);
             tMotor = Horne("motor", () => { if (v.Motor.Stav == StavMotora.Zhasnuty) { if (!v.Nastartuj()) Nejde(tMotor); } else v.Motor.Zhasni(); }); tPohon = Horne("pohon2_0", () => { if (v.Zostava.Typ.Awd == Vybava.Volba) v.Vsetky = !v.Vsetky; }); pohon = (RawImage)tPohon.Znak;
-            tUzav = Horne("uzavierka", () => { if (v.Zostava.Typ.Uzavierky != Vybava.Volba) return; if (!v.Prevodovka.Pomaly) { Zarad(Volic.L, 0); v.Uzavierky = true; } else v.Uzavierky = !v.Uzavierky; }); tSvetla = Horne("svetla", () => Prepni(svetla)); tStierace = Horne("stierace", DalsieStierace); tNavijak = Horne("navijak", () => { if (Navijak != null && !Navijak()) Nejde(tNavijak); }); tNaklad = Horne("nalozit", OtvorNaklad);
+            tUzav = Horne("uzavierka", () => { if (!v.Zostava.UzavZad) return; if (!v.Prevodovka.Pomaly && v.Zostava.Redukcia) { Zarad(Volic.L, 0); v.Uzavierky = true; } else v.Uzavierky = !v.Uzavierky; }); tSvetla = Horne("svetla", () => Prepni(svetla)); tStierace = Horne("stierace", DalsieStierace); tNavijak = Horne("navijak", () => { if (Navijak != null && !Navijak()) Nejde(tNavijak); }); tNaklad = Horne("nalozit", OtvorNaklad);
             { var r = Kus("menu", jazda, new Vector2(0, 1), 16, -14, 52, 52, Panel, 16); tlacidla.Add(new Tlacidlo { R = r, Znak = Ikona(r, "menu", 28, Biela), Stlac = () => Menu?.Invoke(), Okraj = 4 }); }
             { var r = Kus("vrátiť", riadi, new Vector2(.5f, .5f), 0, 40, 76, 76, Zvyraz, 38); tVratit = new Tlacidlo { R = r, Znak = Ikona(r, "vratit", 42, Biela), Stlac = () => Vratit?.Invoke() }; tlacidla.Add(tVratit); }
             PostavNaklad(); PostavPeso(); PostavPristroje(); tVratit.R.gameObject.SetActive(false);
         }
-        public void Auto(Vodic vodic) { v = vodic; Naklad(false); }
-        void Zarad(Volic m, int low) { v.Low = m == Volic.L ? low : 0; if (m != v.Prevodovka.Volba) v.Prevodovka.Zarad(m); if (!v.Prevodovka.Pomaly) v.Uzavierky = false; }
+        public void Auto(Vodic vodic) { v = vodic; Naklad(false); Zostav(); }
+        /// Na obrazovke je len to, čo auto naozaj má; tlačidlá sa posunú k sebe.
+        void Zostav()
+        {
+            var z = v.Zostava; tUzav.R.gameObject.SetActive(z.UzavZad); tNavijak.R.gameObject.SetActive(z.Lano > 0); int n = 0; foreach (var t in new[] { tVystup, tMapa, tPohlad, tMotor, tPohon, tUzav, tSvetla, tStierace, tNavijak, tNaklad }) { if (t == tUzav && !z.UzavZad || t == tNavijak && z.Lano == 0) continue; t.R.anchoredPosition = new Vector2(-16 - n++ * 60, -14); }
+            n = 0; for (int i = 0; i < Druhy.Length; i++) { bool je = Druhy[i].s != Svetlo.Rampa || z.Rampa; tDruhy[i].R.gameObject.SetActive(je); if (je) tDruhy[i].R.anchoredPosition = new Vector2(6 + n++ * 60, 0); } svetla.sizeDelta = new Vector2(n * 60 + 8, 60); if (!z.Rampa) v.Svetla &= ~Svetlo.Rampa;
+        }
+        void Zarad(Volic m, int low) { if (m == Volic.L && !v.Zostava.Redukcia) return; v.Low = m == Volic.L ? low : 0; if (m != v.Prevodovka.Volba) v.Prevodovka.Zarad(m); if (!v.Prevodovka.Pomaly && v.Zostava.Redukcia) v.Uzavierky = false; }
 
         // ---- vstup ----
         string Kam(Vector2 p)
@@ -60,8 +66,8 @@ namespace Dolina
         {
             Okraje();
             gombik.anchoredPosition = new Vector2(zatoc * 68, 0); gombik.localRotation = Quaternion.Euler(0, 0, -zatoc * 110); imPlyn.color = s.Plyn ? Zvyraz : Panel; imBrzda.color = s.Brzda ? Zvyraz : Panel; rychlost.text = Mathf.RoundToInt((float)Math.Abs(v.Auto.Rychlost) * 3.6f).ToString();
-            int q = (int)v.Prevodovka.Volba; posuv = Mathf.Lerp(posuv, q, Mathf.Min(1, dt * 14)); posuvnik.anchoredPosition = new Vector2(5 + posuv * 49, 0); for (int i = 0; i < 5; i++) stupne[i].color = i == q ? Tmava : Biela; bool l = v.Prevodovka.Volba == Volic.L; redukcia.gameObject.SetActive(l); for (int i = 0; i < 3; i++) nizke[i].color = i - 1 == v.Low ? Zvyraz : Biela;
-            var st = v.Motor.Stav; Stav(tMotor, st == StavMotora.Zhasnuty || st == StavMotora.Startuje && Mathf.Repeat((float)v.Motor.T * 3, 1) < .5f); string ik = $"pohon{Math.Min(4, v.Zostava.Podvozok.N)}_{(v.HnaneVsetky ? 1 : 0)}"; pohon.texture = Obr(ik); Stav(tPohon, v.HnaneVsetky && v.Zostava.Typ.Awd == Vybava.Volba); bool uz = v.Zostava.Typ.Uzavierky == Vybava.Stale || v.Uzavierky; Stav(tUzav, uz); tUzav.Znak.color = uz || v.Prevodovka.Pomaly ? Biela : new Color(Biela.r, Biela.g, Biela.b, .45f); Stav(tSvetla, v.Svetla != 0);
+            int q = (int)v.Prevodovka.Volba; posuv = Mathf.Lerp(posuv, q, Mathf.Min(1, dt * 14)); posuvnik.anchoredPosition = new Vector2(5 + posuv * 49, 0); for (int i = 0; i < 5; i++) stupne[i].color = i == q ? Tmava : i == (int)Volic.L && !v.Zostava.Redukcia ? new Color(Biela.r, Biela.g, Biela.b, .22f) : Biela; bool l = v.Prevodovka.Volba == Volic.L; redukcia.gameObject.SetActive(l); for (int i = 0; i < 3; i++) nizke[i].color = i - 1 == v.Low ? Zvyraz : Biela;
+            var st = v.Motor.Stav; Stav(tMotor, st == StavMotora.Zhasnuty || st == StavMotora.Startuje && Mathf.Repeat((float)v.Motor.T * 3, 1) < .5f); string ik = $"pohon{Math.Min(4, v.Zostava.Podvozok.N)}_{(v.HnaneVsetky ? 1 : 0)}"; pohon.texture = Obr(ik); Stav(tPohon, v.HnaneVsetky && v.Zostava.Typ.Awd == Vybava.Volba); bool uz = v.Uzavierky; Stav(tUzav, uz); tUzav.Znak.color = v.SmieUzavriet ? Biela : new Color(Biela.r, Biela.g, Biela.b, .45f); Stav(tSvetla, v.Svetla != 0);
             tVratit.R.gameObject.SetActive(v.Prevrateny > 1.5); UkazNaklad(s, dt); UkazPristroje(dt);
         }
     }

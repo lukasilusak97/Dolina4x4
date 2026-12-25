@@ -14,7 +14,7 @@ namespace Dolina.Siet
     public class Spolocna : IDisposable
     {
         public const int Vodic = 0, Spolujazdec = 1, Beriem = 2, Vystupujem = 3; // čo sa dá od hostiteľa žiadať; Beriem: chcem na aute meniť časti
-        public readonly Relacia Siet; public readonly SortedDictionary<int, Clovek> Ludia = new(); readonly Park park; readonly Clovek ja; double cas; public Action Vstupil; readonly string[] poslane = new string[2]; int tovar = -1; const int Hlava = 7 + Servis.Bajtov; // Hlava: číslo auta, rampa a kapota, zdvih, nafta a servis pred polohou
+        public readonly Relacia Siet; public readonly SortedDictionary<int, Clovek> Ludia = new(); readonly Park park; readonly Clovek ja; double cas; public Action Vstupil; readonly string[] poslane = new string[Stroj.Vozidla.Length]; int tovar = -1; const int Hlava = 7 + Servis.Bajtov; // Hlava: číslo auta, rampa a kapota, zdvih, nafta a servis pred polohou
        
         public Spolocna(Relacia s, Park park, Clovek ja)
         {
@@ -31,7 +31,7 @@ namespace Dolina.Siet
         /// Nováčik dostane autá a miesta skôr než čokoľvek iné.
         IEnumerable<(Sprava, byte[])> Privitaj() { foreach (var a in park.Stroje) yield return (Sprava.Auto, Opis(a)); yield return (Sprava.Miesta, Tabulka()); yield return (Sprava.Tovar, park.Tovary.Zbal()); }
         static byte[] Opis(Stroj a) { using var m = new MemoryStream(); using var w = new BinaryWriter(m, Encoding.UTF8); w.Write((byte)a.Id); w.Write(Stroj.Text(a.Vodic.Zostava)); w.Write((float)a.Palivo); w.Flush(); return m.ToArray(); }
-        byte[] Tabulka() { var b = new byte[6]; foreach (var a in park.Stroje) { b[a.Id * 3] = (byte)a.Vlastnik; b[a.Id * 3 + 1] = (byte)(a.Sedi[0] + 1); b[a.Id * 3 + 2] = (byte)(a.Sedi[1] + 1); } return b; }
+        byte[] Tabulka() { var b = new byte[park.Stroje.Length * 3]; foreach (var a in park.Stroje) { b[a.Id * 3] = (byte)a.Vlastnik; b[a.Id * 3 + 1] = (byte)(a.Sedi[0] + 1); b[a.Id * 3 + 2] = (byte)(a.Sedi[1] + 1); } return b; }
         void Rozposli() { Siet.Posli(Sprava.Miesta, Tabulka()); Vlastnictvo(); }
         void Vlastnictvo() { foreach (var a in park.Stroje) if (a.Vlastnik == Ja) a.Prevezmi(); else a.Odovzdaj(cas); }
 
@@ -46,7 +46,7 @@ namespace Dolina.Siet
                 case Sprava.Auto: Auto(d, h.Miesto); break;
                 case Sprava.Tovar: if (!Siet.Hostitel && h.Miesto == 0) park.Tovary.Rozbal(d); break;
                 case Sprava.Ukon: if (Siet.Hostitel) park.Tovary.Prijmi(h.Miesto, d, Ludia.TryGetValue(h.Miesto, out var kto) ? kto.P : default); break;
-                case Sprava.Miesta: if (Siet.Hostitel || h.Miesto != 0 || d.Length != 6) return; foreach (var a in park.Stroje) { a.Vlastnik = d[a.Id * 3]; for (int i = 0; i < 2; i++) { int m = d[a.Id * 3 + 1 + i] - 1; a.Sedi[i] = m < Relacia.Najviac ? m : -1; } } Vlastnictvo(); break;
+                case Sprava.Miesta: if (Siet.Hostitel || h.Miesto != 0 || d.Length != park.Stroje.Length * 3) return; foreach (var a in park.Stroje) { a.Vlastnik = d[a.Id * 3]; for (int i = 0; i < 2; i++) { int m = d[a.Id * 3 + 1 + i] - 1; a.Sedi[i] = m < Relacia.Najviac ? m : -1; } } Vlastnictvo(); break;
                 case Sprava.Chcem: if (Siet.Hostitel && d.Length == 2 && d[0] < park.Stroje.Length) Vybav(h.Miesto, d[0], d[1]); break;
             }
         }
@@ -61,7 +61,7 @@ namespace Dolina.Siet
         public void Ziadaj(Ukon u, int id, double3 p, double cislo) { if (Siet.Hostitel) park.Tovary.Vykonaj(Ja, u, id, p, cislo, ja.P); else Siet.Posli(Sprava.Ukon, Tovary.Ziadost(u, id, p, cislo)); }
         void Vybav(int kto, int auto, int co)
         {
-            var a = park.Stroje[auto]; if (co == Vystupujem) { foreach (var q in park.Stroje) Vstan(q, kto); }
+            var a = park.Stroje[auto]; if (co != Vystupujem && !park.Tovary.MaAuto(auto)) return; if (co == Vystupujem) { foreach (var q in park.Stroje) Vstan(q, kto); }
             else if (co == Beriem) { if (a.Sedi[0] >= 0 && a.Sedi[0] != kto) return; a.Vlastnik = kto; }
             else if (co is Vodic or Spolujazdec) { if (a.Sedi[co] >= 0) return; foreach (var q in park.Stroje) Vstan(q, kto); a.Sedi[co] = kto; if (co == Vodic) a.Vlastnik = kto; } else return;
             Rozposli();

@@ -15,7 +15,7 @@ namespace Dolina.Vozidla
         {
             var r = Ram; var x = V.Rot(r.Q, new double3(1, 0, 0)); for (int a = 0; a < n; a++)
             {
-                var A = Telesa[1 + a]; bool pr = D.Osi[a].Predna; double sw = (pr ? 1500 : 900) * tq;
+                var A = Telesa[1 + a]; bool pr = D.Osi[a].Predna; double sw = (pr ? 1500 : 900) * tq * U.Stabilizator;
                 foreach (var s in pruziny[a]) { var p = r.Bod(s.B); var q = A.Bod(s.A); var d = p - q; double L = math.length(d), c = s.L - L, F = Math.Max(0, F0 + spK * c + (pr ? nq[a] : 0) + (c > 0 || pr ? nh[a] * c : 0)); if (c > spHore) F += spDoraz * (c - spHore); var u = d * (F / L); r.Tlac(u, p); A.Tlac(-u, q); }
                 for (int i = 0; i < 2; i++)
                 {
@@ -33,7 +33,7 @@ namespace Dolina.Vozidla
         {
             if (Daleko) { Array.Fill(von, -999f); return; }
             Smery(q, out var X, out var Y, out var Z); c -= new double3(Zem.Ox, 0, Zem.Oz);
-            for (int j = 0; j < 3; j++) for (int i = 0; i < Pneumatika.NX; i++) { var p = c + X * (Pneumatika.Dx[i] * k) + Z * ((j - 1) * Pneumatika.DZ * k) - Y * (Pneumatika.Dole[i] * k); von[j * Pneumatika.NX + i] = (float)Zem.V(p.x, p.z, out _, out _); }
+            for (int j = 0; j < 3; j++) for (int i = 0; i < Pneumatika.NX; i++) { var p = c + X * (Pneumatika.Dx[i] * kw) + Z * ((j - 1) * Pneumatika.DZ * kw) - Y * (Pneumatika.Dole[i] * kw); von[j * Pneumatika.NX + i] = (float)Zem.V(p.x, p.z, out _, out _); }
         }
 
         void Guma(int i, double dt)
@@ -41,8 +41,8 @@ namespace Dolina.Vozidla
             var ty = Pod[i]; var b = Telesa[hub0 + i]; Plava(b, ty); var C = b.P; Smery(b.Q, out var X, out var Y, out var Z); double P = 0, nx = 0, nz = 0; double3 c = 0;
             for (int j = 0; j < 3; j++)
             {
-                var stred = C + Z * ((j - 1) * Pneumatika.DZ * k); for (int q = 0; q < Pneumatika.NX; q++)
-                { var o = stred + X * (Pneumatika.Dx[q] * k) - Y * (Pneumatika.Dole[q] * k); double g = Zem.V(o.x, o.z, out double gx, out double gz), p = g - o.y; if (p > 0) { P += p; nx -= p * gx; nz -= p * gz; c.x += p * o.x; c.y += p * g; c.z += p * o.z; } }
+                var stred = C + Z * ((j - 1) * Pneumatika.DZ * kw); for (int q = 0; q < Pneumatika.NX; q++)
+                { var o = stred + X * (Pneumatika.Dx[q] * kw) - Y * (Pneumatika.Dole[q] * kw); double g = Zem.V(o.x, o.z, out double gx, out double gz), p = g - o.y; if (p > 0) { P += p; nx -= p * gx; nz -= p * gz; c.x += p * o.x; c.y += p * g; c.z += p * o.z; } }
             }
             ref var st = ref behun[i]; if (P < 1e-6) { st = 0; Zataz[i] *= .8; Preklz[i] = 0; return; }
             if (ty.Blato > 0) { double q = .82 * ty.Blato; nx += (-ty.Gx * P - nx) * q; nz += (-ty.Gz * P - nz) * q; } // stena koľaje v blate povolí; jej odpor je už vo valivom odpore, kopec ostáva
@@ -67,7 +67,7 @@ namespace Dolina.Vozidla
             var te = Svet.Teren; for (int i = 0; i < nw; i++)
             {
                 var b = Telesa[hub0 + i]; var t = Pod[i]; double x = b.P.x + Zem.Ox, z = b.P.z + Zem.Oz; te.Zisti(x, z, out t.Povrch); var s = t.Povrch; bool most = false; foreach (var d in Svet.Stavby.mosty) if (d.Nad(x, z)) most = true;
-                double m = most ? 0 : V.Clamp((s.Blato - .2) / .5, 0, 1); t.T = Pneumatika.Zmes(most || s.Skala > .5 ? Pneumatika.Skala : Pneumatika.Hlina, Pneumatika.Blato, m); t.Makke = m > .4; t.Blato = m;
+                double m = most ? 0 : V.Clamp((s.Blato - .2) / .5, 0, 1); t.T = Pneumatika.Zmes(most || s.Skala > .5 ? Pneumatika.Skala : Pneumatika.Hlina, Pneumatika.Blato, m); t.Makke = m > .4; t.Blato = m; { double u = U.Drzi(s, most || s.Skala > .5, m, t.Ponor > .02); t.T.Vrchol *= u; t.T.Smyk *= u; t.T.Odpor *= U.Odpor + (U.OdporBlata - U.Odpor) * m; }
                 // Koleso sa zabára podľa zaťaženia, preklzom sa zahrabáva až na pevné dno. Odpor rastie s hĺbkou koľaje a s rýchlosťou.
                 double v = Math.Sqrt(b.Rych.x * b.Rych.x + b.Rych.z * b.Rych.z), sl = Math.Abs(Preklz[i]), Dm = most ? 0 : Teren.HlbkaBlata(x, z, s.Blato), ma = Math.Max(0, -Svet.Kolaje.V(x, z)), q = V.Clamp(Zataz[i] / N0 * tlakVBlate, 0, 1.6);
                 double sadla = Dm * (.30 + .26 * q) + .012, hrabe = Math.Min(Dm + .012, Math.Max(ma, sadla) + sl * dt * .035 * m), hl = Math.Max(sadla, hrabe); t.Kolaj = Math.Min(ma, hl); t.Hlbka = Dm; t.Gx = (te.V(x + .6, z) - te.V(x - .6, z)) / 1.2; t.Gz = (te.V(x, z + .6) - te.V(x, z - .6)) / 1.2;
@@ -82,7 +82,7 @@ namespace Dolina.Vozidla
         {
             Ponorene = 0; double dlhy = rozvor / (2.6 * k); foreach (var e in pod)
             {
-                var b = Telesa[e.B]; bool r = e.B == 0; double dole = b.P.y + (r ? .52 : -.13) * k, w = (r ? .7 * dlhy : .55) * k, d = V.Clamp(e.Zem - dole, 0, Math.Min(.35 * k, e.Hlbka + .03));
+                var b = Telesa[e.B]; bool r = e.B == 0; double dole = b.P.y + (r ? .52 : -.13) * k + (r ? zdvih : 0), w = (r ? .7 * dlhy : .55) * k, d = V.Clamp(e.Zem - dole, 0, Math.Min(.35 * k, e.Hlbka + .03));
                 if (d > 0 && e.Hlbka > .02) { double v = Math.Sqrt(b.Rych.x * b.Rych.x + b.Rych.z * b.Rych.z), F = w * d * (8500 + 6000 * v), q = F * Math.Min(1, v / .12) / Math.Max(v, .12); Ponorene = Math.Max(Ponorene, d); b.Tlac(new double3(-b.Rych.x * q, w * .40 * 24000 * k * Math.Min(1, d / (.16 * k)) - b.Rych.y * 900 * f, -b.Rych.z * q), b.C); }
                 double im = e.Hladina - dole; if (im <= 0) continue; double kk = k * k * (r ? dlhy : 1), a = (r ? 1.1 * Math.Min(im / k, .35) : .2) * kk, vx = b.Rych.x - e.Px, vz = b.Rych.z - e.Pz, vv = Math.Sqrt(vx * vx + vz * vz);
                 b.Tlac(new double3(-vx * vv * 500 * a, 1000 * G * kk * k * (r ? .10 * Math.Min(1, im / (.3 * k)) : .018 * Math.Min(1, im / (.28 * k))) - b.Rych.y * 300 * a, -vz * vv * 500 * a), b.C);
@@ -95,8 +95,8 @@ namespace Dolina.Vozidla
         void Navijak()
         {
             foreach (var l0 in LanaDruhych) Kineticke(l0); var c = Lano; if (c == null) return;
-            if (c.Stroj >= 0) { if (c.Taha && c.Sila < c.Najviac * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok); Kineticke(c); if (c.Napnute > Pruznost * 1.3) c.Dlzka += c.Napnute - Pruznost * 1.3; return; }
-            var a = Ram.Bod(c.At); var d = c.Kotva - VoSvete(a); double l = math.length(d), max = MB * G * 1.4; var u = d / l; double v = -math.dot(Ram.RychBodu(a), u); if (c.Taha && c.Sila < max * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * Krok);
+            if (c.Stroj >= 0) { if (c.Taha && c.Sila < c.Najviac * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * U.RychlostLana * Krok); Kineticke(c); if (c.Napnute > Pruznost * 1.3) c.Dlzka += c.Napnute - Pruznost * 1.3; return; }
+            var a = Ram.Bod(c.At); var d = c.Kotva - VoSvete(a); double l = math.length(d), max = MB * G * 1.4 * U.SilaLana; var u = d / l; double v = -math.dot(Ram.RychBodu(a), u); if (c.Taha && c.Sila < max * .97 && c.Dlzka > 3) c.Dlzka = Math.Max(3, c.Dlzka - (c.Sila > 0 ? 1 : 3) * .8 * U.RychlostLana * Krok);
             double e = l - c.Dlzka; c.Sila = e > 0 ? V.Clamp(max * e / (.22 * k) + v * MB * 3, 0, max) : 0; if (e > .3 * k) c.Dlzka = l - .3 * k; if (c.Sila > 0) Ram.Tlac(u * c.Sila, a);
         }
     }

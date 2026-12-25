@@ -18,10 +18,10 @@ namespace Dolina.Vozidla
         public bool Neutral => Volba == Volic.N;
         public bool Pomaly => Volba == Volic.L || Volba == Volic.R; // uzávierky idú len tu
 
-        /// brzdeny: pripojený predný pohon uberá z rýchlosti, low: -1 až 1, kolesa: rýchlosť kolies, v: rýchlosť auta, tah: podiel ťahu motora, cas: ako dlho auto radí
-        public void Krok(double dt, TypVozidla t, bool brzdeny, int low, double kolesa, double v, double tah, bool plyn, double cas)
+        /// sila: násobok motora, silnejší ide aj o niečo rýchlejšie; brzdeny: pripojený predný pohon uberá z rýchlosti, low: -1 až 1, kolesa: rýchlosť kolies, v: rýchlosť auta, tah: podiel ťahu motora, cas: ako dlho auto radí
+        public void Krok(double dt, TypVozidla t, double sila, bool brzdeny, int low, double kolesa, double v, double tah, bool plyn, double cas)
         {
-            double z = brzdeny ? Math.Min(10, t.V4H) : t.V4H; od += dt; Max = Rozsah = Volba == Volic.R ? Spiatocka : Volba == Volic.L ? t.V4L * L[low + 1].v : Volba == Volic.H ? z * Hv : z;
+            double z = (brzdeny ? Math.Min(10, t.V4H) : t.V4H) * (1 + (sila - 1) * .4); od += dt; Max = Rozsah = Volba == Volic.R ? Spiatocka : Volba == Volic.L ? t.V4L * L[low + 1].v : Volba == Volic.H ? z * Hv : z;
             Tah = Volba == Volic.L ? L[low + 1].f : Volba == Volic.H ? Hf + (Hf1 - Hf) * Math.Min(1, Math.Abs(kolesa) / (Rozsah * Hod)) : 1; double a = (v - v0) / dt; v0 = v; if (Volba != Volic.A) return;
             double w = Math.Max(0, kolesa) / z; treba += (tah - a / Zrych - treba) * Math.Min(1, dt / .35); // ťah, ktorý treba len na udržanie rýchlosti
             if (od > Pokoj || !plyn) { int g = w < Dole ? 0 : w > Hore && (!plyn || treba < A[1].f * .68) ? 1 : Stupen; if (g != Stupen) { Stupen = g; od = plyn ? 0 : 9; } } // do kopca, ktorý by dvojka neutiahla, ostane jednotka

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dolina.Kreslenie;
 using Dolina.Siet;
 using Dolina.Vozidla;
@@ -10,7 +11,7 @@ namespace Dolina
     /// Kreslenie: kamera, vozidlá, laná, hadice a to, čo z nich počuť.
     public partial class Hra
     {
-        readonly KresliAuto[] kresli = new KresliAuto[2]; readonly int[] revizie = { -1, -1 }; readonly KresliPistol[] pistole = new KresliPistol[4]; Vodic pocut; float posun; int snimka; double kyv;
+        readonly KresliAuto[] kresli = new KresliAuto[Stroj.Vozidla.Length]; readonly int[] revizie = Enumerable.Repeat(-1, Stroj.Vozidla.Length).ToArray(); readonly KresliPistol[] pistole = new KresliPistol[4]; Vodic pocut; float posun; int snimka; double kyv;
         public Spina Spina => kresli[Auto.Id].Spina; public KresliAuto Kreslene(Stroj s) => kresli[s.Id];
         /// Keď sa zostava auta zmenila alebo ho začal počítať niekto iný, vznikne jeho obraz nanovo; blato na ňom ostane.
         void Obnov()

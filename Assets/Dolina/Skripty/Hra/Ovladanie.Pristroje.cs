@@ -44,7 +44,7 @@ namespace Dolina
         public void PriPumpe(bool a) => priPumpe = a;
         void UkazPristroje(float dt)
         {
-            double plna = v.Zostava.Typ.Nadrz; bool dnu = Vnutri?.Invoke() == true; var gn = znakNafty.transform.parent.gameObject; if (gn.activeSelf == dnu) gn.SetActive(!dnu); // v kabíne to ukazuje palubná doska
+            double plna = v.Zostava.Nadrz; bool dnu = Vnutri?.Invoke() == true; var gn = znakNafty.transform.parent.gameObject; if (gn.activeSelf == dnu) gn.SetActive(!dnu); // v kabíne to ukazuje palubná doska
            
             float k = Mathf.Clamp01((float)(v.Palivo / plna)); bool malo = k < .15f; blika = Mathf.Repeat(blika + dt, 1); var c = malo ? Malo : Biela; hladina.sizeDelta = new Vector2(Mathf.Max(8, 70 * k), 8); imHladina.color = c; imHladina.enabled = k > .01f; znakNafty.color = malo && blika > .5f ? Slaba : c; litre.color = c; litre.text = Mathf.CeilToInt((float)v.Palivo) + " l";
             for (int i = 0; i < 5; i++) Stav(tDruhy[i], (v.Svetla & Druhy[i].s) != 0, Color.clear); Stav(tStierace, v.Stierace > 0); tStierace.Znak.color = v.Stierace == 1 ? new Color(Biela.r, Biela.g, Biela.b, .7f) : Biela; Stav(tPohlad, Vnutri?.Invoke() == true); tVystup.Znak.color = SmieVystupit ? Biela : new Color(Biela.r, Biela.g, Biela.b, .45f);

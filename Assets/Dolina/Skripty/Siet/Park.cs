@@ -7,14 +7,14 @@ using Unity.Mathematics;
 
 namespace Dolina.Siet
 {
-    /// Všetky vozidlá v doline: starý pickup a starý nákladiak. Počíta tie, ktoré patria tejto hre, vybavuje dotyk, laná medzi nimi a rampu. Nič nekreslí.
+    /// Všetky vozidlá v doline: starý pickup, starý nákladiak a dve autá na predaj. Počíta tie, ktoré patria tejto hre, vybavuje dotyk, laná medzi nimi a rampu. Nič nekreslí.
     public class Park : IDisposable
     {
         public const int Pickup = 0, Nakladiak = 1; readonly Krajina svet; public readonly Stroj[] Stroje; public readonly Rampa Rampa; public readonly Tovary Tovary = new(); const double Zaspi = 1.5;
         public Park(Krajina svet, params Zostava[] z) { this.svet = svet; Stroje = z.Select((q, i) => new Stroj(i, q, svet)).ToArray(); Rampa = new Rampa(svet.Stavby); svet.Kolaje.Prislo = (x, y) => { foreach (var s in Stroje) if (x == int.MinValue) s.Vodic.Auto.Zem.Zabudni(); else s.Vodic.Auto.Zem.Zabudni(x + .5, y + .5); }; } // výšky zeme si auto pamätá, po cudzej koľaji ich musí načítať znova
         public void Dispose() { foreach (var s in Stroje) s.Dispose(); }
         /// Kde sa na začiatku stojí pred garážou, v osiach garáže. Autá sú otočené k ceste.
-        static readonly (double x, double z, double yaw)[] Zaciatky = { (13, -2.5, -Math.PI * .47), (18.5, -4, -Math.PI * .5) }; public static readonly (double x, double z) Pred = (18, 7.5);
+        static readonly (double x, double z, double yaw)[] Zaciatky = { (13, -2.5, -Math.PI * .47), (18.5, -4, -Math.PI * .5), (24.5, -5.5, -Math.PI * .5), (30.5, -7, -Math.PI * .5) }; public static readonly (double x, double z) Pred = (18, 7.5);
         public void NaZaciatok(Stroj s) { var (x, z, yaw) = Zaciatky[s.Id]; svet.Stavby.garaz.Von(x, z, out var a, out var b); s.Postav(a, b, svet.Stavby.garaz.ry + yaw); s.Nabite = true; }
 
         /// Spí auto, ktoré stojí samo a nič sa pri ňom nehýbe.
@@ -26,6 +26,7 @@ namespace Dolina.Siet
         /// riadeny: v čom sedíme za volantom, alebo nič
         public void Krok(double dt, Stroj riadeny, Vstup v)
         {
+            foreach (var s in Stroje) s.Vlastne = Tovary.MaAuto(s.Id);
             foreach (var s in Stroje) if (s.Moje)
             {
                 var a = s.Vodic.Auto; a.Druhi.Clear(); a.LanaDruhych.Clear(); foreach (var o in Stroje)
@@ -41,9 +42,9 @@ namespace Dolina.Siet
             }
         }
         public static double3 Hak(Stroj s, bool vpredu) { var a = s.Vodic.Auto; return a.VoSvete(a.Ram.Bod(a.Hak(vpredu))); }
-        public IEnumerable<Navijak.Hak> Haky(Stroj okrem) { foreach (var s in Stroje) if (s != okrem && s.Vidno && s.Faza == Faza.Volne) for (int i = 0; i < 2; i++) yield return new Navijak.Hak { Stroj = s.Id, Bod = Hak(s, i == 0), Kon = i == 0 }; }
+        public IEnumerable<Navijak.Hak> Haky(Stroj okrem) { foreach (var s in Stroje) if (s != okrem && s.Pouzitelne && s.Faza == Faza.Volne) for (int i = 0; i < 2; i++) yield return new Navijak.Hak { Stroj = s.Id, Bod = Hak(s, i == 0), Kon = i == 0 }; }
         /// Zahákuje lano auta o iné auto v smere pohľadu.
-        public bool Zahakuj(Stroj s, double smer) { var a = s.Vodic.Auto; if (!Navijak.NajdiAuto(a, Haky(s), smer, out var h, out bool vpredu)) return false; var l = a.Zahakuj(h.Bod, vpredu); l.Stroj = h.Stroj; l.Kon = h.Kon; var d = Stroje[h.Stroj].Druhy; l.Kg = d.Kg; l.Rych = d.Rych; return true; }
+        public bool Zahakuj(Stroj s, double smer) { var a = s.Vodic.Auto; if (!Navijak.NajdiAuto(a, Haky(s), smer, s.Vodic.Zostava.Lano, out var h, out bool vpredu)) return false; var l = a.Zahakuj(h.Bod, vpredu); l.Stroj = h.Stroj; l.Kon = h.Kon; var d = Stroje[h.Stroj].Druhy; l.Kg = d.Kg; l.Rych = d.Rych; return true; }
 
         // ---- človek pri autách ----
         readonly List<Stena> steny = new();

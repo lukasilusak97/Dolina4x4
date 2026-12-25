@@ -30,7 +30,7 @@ namespace Dolina
             ZabudniVyber(); if (Podrzane(g.selectButton, ref drziView, dt, out bool kratko)) { Mapa(true); return; } if (kratko) { Vystup?.Invoke(); return; } if (g.rightStickButton.wasPressedThisFrame) DalsiPohlad(); if (Rezim != Rezim.Vodic) { drziY = -1; return; } if (Podrzane(g.buttonNorth, ref drziY, dt, out kratko)) { Prepni(svetla); return; } if (kratko) DalsieSvetla();
             if (g.buttonSouth.wasPressedThisFrame && v.Auto.Lano == null && sklad != null) { OtvorNaklad(); return; } if (g.buttonEast.wasPressedThisFrame) { if (tVratit.R.gameObject.activeSelf) Vratit?.Invoke(); else if (tOdtah.R.gameObject.activeSelf) Odtiahni?.Invoke(); else DalsieStierace(); }
             if (g.buttonWest.wasPressedThisFrame) tNavijak.Stlac(); if (g.leftStickButton.wasPressedThisFrame) tMotor.Stlac();
-            int st = (int)v.Prevodovka.Volba + (g.rightShoulder.wasPressedThisFrame ? 1 : 0) - (g.leftShoulder.wasPressedThisFrame ? 1 : 0); if (st != (int)v.Prevodovka.Volba && st >= 0 && st < 5) Zarad((Volic)st, 0);
+            int o1 = (g.rightShoulder.wasPressedThisFrame ? 1 : 0) - (g.leftShoulder.wasPressedThisFrame ? 1 : 0), st = (int)v.Prevodovka.Volba + o1; if (st == (int)Volic.L && !v.Zostava.Redukcia) st += o1; if (st != (int)v.Prevodovka.Volba && st >= 0 && st < 5) Zarad((Volic)st, 0);
             var s = Ovladac.Smer; if (s.y > 0) tPohon.Stlac(); else if (s.y < 0) tUzav.Stlac(); else if (s.x != 0 && v.Prevodovka.Volba == Volic.L) Zarad(Volic.L, Math.Clamp(v.Low + s.x, -1, 1));
         }
     }

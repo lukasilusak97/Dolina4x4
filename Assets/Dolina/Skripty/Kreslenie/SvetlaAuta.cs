@@ -20,7 +20,8 @@ namespace Dolina.Kreslenie
 
         public SvetlaAuta(Zdroje z, Model m)
         {
-            foreach (var u in m.Uzly) { if (!u.name.StartsWith("lampa_") || lampy.Count == Najviac) continue; var c = u.name.Split('_'); var p = u.localPosition; lampy.Add(new Lampa { Druh = int.Parse(c[1]), R = int.Parse(c[2], CultureInfo.InvariantCulture) / 1000.0, P = new(p.x, p.y, -p.z) }); }
+            foreach (var u in m.Uzly) { if (!u.name.StartsWith("lampa_") || lampy.Count == Najviac || !u.parent.gameObject.activeSelf) continue; // svetlo na časti, ktorá nie je namontovaná
+                var c = u.name.Split('_'); var p = u.localPosition; lampy.Add(new Lampa { Druh = int.Parse(c[1]), R = int.Parse(c[2], CultureInfo.InvariantCulture) / 1000.0, P = new(p.x, p.y, -p.z) }); }
             zvlastDialkove = lampy.Exists(l => l.Druh == 2); mat = new Material(z.Ziara); if (stvorce) return; var v = new List<Vector3>(); var ix = new List<int>(); for (int i = 0; i < Najviac; i++) { int a = v.Count; v.Add(new(-1, -1, i)); v.Add(new(1, -1, i)); v.Add(new(1, 1, i)); v.Add(new(-1, 1, i)); ix.AddRange(new[] { a, a + 1, a + 2, a, a + 2, a + 3 }); } stvorce = new Mesh { name = "žiara" }; stvorce.SetVertices(v); stvorce.SetTriangles(ix, 0);
         }
         public void Dispose() { if (Application.isPlaying) UnityEngine.Object.Destroy(mat); else UnityEngine.Object.DestroyImmediate(mat); }

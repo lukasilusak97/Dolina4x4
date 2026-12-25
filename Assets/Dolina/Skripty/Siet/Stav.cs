@@ -35,8 +35,8 @@ namespace Dolina.Siet
                 for (int i = 0; i < D.N; i++) { double x = r.ReadInt16(), y = r.ReadInt16(), z = r.ReadInt16(); s.Osi[i] = new double3(x, y, z) / Pod; s.Q[1 + i] = Kv(); } for (int i = 0; i < D.Capov; i++) s.Q[1 + D.N + i] = Kv();
                 for (int i = 0; i < D.Kolies; i++) s.Natoc[i] = F(1e7); s.Kardan = F(1e8); for (int i = 0; i < D.Kolies; i++) s.Preklz[i] = r.ReadSByte() / 10.0; s.NaZemi = r.ReadByte(); s.Volant = r.ReadSByte() / 127.0; s.D.Otacky = r.ReadByte() / 200.0; s.D.Zataz = r.ReadByte() / 255.0;
                 int p = r.ReadByte(); s.Svetla = (Svetlo)(p & 31); s.Stierace = Math.Min(2, p >> 5); p = r.ReadByte(); s.Brzdi = (p & 2) != 0; s.Spiatocka = (p & 4) != 0; s.Bezi = (p & 8) != 0; for (int i = 0; i < 8; i++) s.D.Pasy[i] = r.ReadByte() / 255.0; s.D.Kolesa = r.ReadByte() / 255.0; s.D.Mokro = r.ReadByte() / 255.0;
-                if (r.ReadBoolean()) { s.Lano = new Lano { Stroj = r.ReadSByte(), Kon = r.ReadBoolean(), Vpredu = r.ReadBoolean(), Dlzka = V.Clamp(F(1e3), 1, 60), Kotva = Bod() }; s.LanoPolomer = V.Clamp(F(1e3), 0, 5); s.LanoVyska = V.Clamp(F(1e3), 0, 3); }
-                if (s.Lano != null && s.Lano.Stroj >= 2) zle = true; return zle || r.BaseStream.Position != b.Length ? null : s;
+                if (r.ReadBoolean()) { s.Lano = new Lano { Stroj = r.ReadSByte(), Kon = r.ReadBoolean(), Vpredu = r.ReadBoolean(), Dlzka = V.Clamp(F(1e3), 1, 80), Kotva = Bod() }; s.LanoPolomer = V.Clamp(F(1e3), 0, 5); s.LanoVyska = V.Clamp(F(1e3), 0, 3); }
+                if (s.Lano != null && s.Lano.Stroj >= Stroj.Vozidla.Length) zle = true; return zle || r.BaseStream.Position != b.Length ? null : s;
             }
             catch (IOException) { return null; }
         }

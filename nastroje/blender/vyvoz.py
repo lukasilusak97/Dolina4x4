@@ -97,14 +97,19 @@ def vyvez(kol):
         r = uzol_nad(o.parent)
         p, q, _ = (ZRKADLO @ (r.matrix_world.inverted() @ o.matrix_world) @ ZRKADLO).decompose()
         ju.append({'meno': o['uzol'], 'rodic': kam.get(r, -1), 'p': [round(x, 6) for x in p], 'q': [round(x, 7) for x in (q.x, q.y, q.z, q.w)]})
-    js, V, I, nv, ni = [], [], [], 0, 0
+    js, V, I, nv, ni, rovnake = [], [], [], 0, 0, {}
     for o in sorted((o for o in vsetky if o.type == 'MESH'), key=lambda o: o.name):
         u = uzol_nad(o.parent) or koren
         d = siet(o, u, deps)
         if not d:
             continue
         v, i = d
-        js.append({'nazov': o.name, 'uzol': kam.get(u, -1), 'typ': o.get('typ', 'telo'), 'obr': o.get('obr', ''), 'meno': o.get('meno', ''), 'drobne': o.get('drobne', 0), 'drsnost': o.get('drsnost', 1.0), 'priehladne': o.get('priehladne', 0), 'v0': nv, 'nv': len(v), 'i0': ni, 'ni': len(i)})
+        # rovnaké siete (kolesá) sú v súbore raz, dovoz z nich spraví jeden Mesh
+        kluc = (o.data.name, len(o.modifiers) and o.name, *(round(x, 3) + 0. for r in u.matrix_world.inverted() @ o.matrix_world for x in r))
+        v0, i0 = rovnake.setdefault(kluc, (nv, ni))
+        js.append({'nazov': o.name, 'uzol': kam.get(u, -1), 'typ': o.get('typ', 'telo'), 'obr': o.get('obr', ''), 'meno': o.get('meno', ''), 'drobne': o.get('drobne', 0), 'drsnost': o.get('drsnost', 1.0), 'priehladne': o.get('priehladne', 0), 'v0': v0, 'nv': len(v), 'i0': i0, 'ni': len(i)})
+        if v0 != nv or i0 != ni:
+            continue
         V.append(v), I.append(i)
         nv, ni = nv + len(v), ni + len(i)
     j = json.dumps({'vrcholov': nv, 'indexov': ni, 'uzly': ju, 'siete': js}, ensure_ascii=False).encode()

@@ -38,14 +38,18 @@ namespace Dolina.Kreslenie
             v = vodic; auto = v.Auto; D = auto.D; K = D.K; Spina = new Spina(D); model = UnityEngine.Object.Instantiate(z.Model(D.Id), rodic); foreach (var u in model.Uzly) { uzly[u.name] = u; pokoj[u] = u.localRotation; }
             var podla = new Dictionary<string, Material>(); pneu = new MeshRenderer[D.Kolies]; sklo = new Material(z.Sklo); maty.Add(sklo);
             mat = (typ, obr, vyrez) => { if (typ == "sklo") return sklo; string k = typ == "pneu" ? "pneu" : obr; if (podla.TryGetValue(k, out var m)) return m; podla[k] = m = Telo(z, typ == "pneu" ? "" : obr, vyrez); m.EnableKeyword("_BLATO"); m.SetFloat(STARY, typ == "pneu" ? 0 : D.Nakladiak ? 7.3f : 1); if (typ == "pneu") m.EnableKeyword("_PNEU"); maty.Add(m); return m; };
-            foreach (var s in model.Siete)
+            foreach (var u in model.Uzly) if (u.name.StartsWith("cast_")) u.gameObject.SetActive(Namontovane(u.name)); foreach (var s in model.Siete)
             {
+                if (s.Meno.StartsWith("cast_")) { bool je = Namontovane(s.Meno); s.Kresli.gameObject.SetActive(je); if (!je) continue; }
                 s.Kresli.sharedMaterial = mat(s.Typ, s.Obr, s.Priehladne); s.Kresli.shadowCastingMode = s.Drobne || s.Typ == "sklo" ? ShadowCastingMode.Off : ShadowCastingMode.On;
                 if (s.Typ == "pneu") { string n = s.Kresli.transform.parent.name; pneu[(n[6] - '0') * 2 + n[7] - '0'] = s.Kresli; }
             }
-            mPruz = Telo(z); mPruz.EnableKeyword("_BLATO"); mPruz.EnableKeyword("_PRUZINA"); mPruz.SetColor("_Farba", new Color(.722f, .227f, .110f)); maty.Add(mPruz); zavit = Zavit(); pruziny = new MaterialPropertyBlock[D.Kolies]; for (int i = 0; i < pruziny.Length; i++) pruziny[i] = new(); rpPruz = new RenderParams(mPruz) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On };
-            vnut = new double[D.Kolies]; stabilUhol = new double[D.Kolies]; balenia = z.Model("naklad"); Naloz(); Svetla = new SvetlaAuta(z, model); foreach (var s in model.Siete) if (s.Meno == "kabina") (s.Kresli.transform.parent.name == "ram" ? kabina : drobnosti).Add(s.Kresli); Pristroje = new Pristroje(v, uzly.ContainsKey, Otoc); Stierace = new Stierace(model); stopa = new Stopa(v, o.Castice, o.Vlnky, model.Uzol("vyfuk")); (kabA, kabB, kabS) = Kabina(); var hlava = model.Uzol("oko").localPosition; Oko = new(hlava.x, hlava.y, -hlava.z);
+            mPruz = Telo(z); mPruz.EnableKeyword("_BLATO"); mPruz.EnableKeyword("_PRUZINA"); mPruz.SetColor("_Farba", PruzinaFarby[v.Zostava[Cast.Pruzenie]]); maty.Add(mPruz); zavit = Zavit(); pruziny = new MaterialPropertyBlock[D.Kolies]; for (int i = 0; i < pruziny.Length; i++) pruziny[i] = new(); rpPruz = new RenderParams(mPruz) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On };
+            vnut = new double[D.Kolies]; stabilUhol = new double[D.Kolies]; balenia = z.Model("naklad"); Naloz(); Svetla = new SvetlaAuta(z, model); foreach (var s in model.Siete) if (s.Meno == "kabina") (s.Kresli.transform.parent.name == "ram" ? kabina : drobnosti).Add(s.Kresli); Pristroje = new Pristroje(v, uzly.ContainsKey, Otoc); Stierace = new Stierace(model); stopa = new Stopa(v, o.Castice, o.Vlnky, model.Uzol("vyfuk")); (kabA, kabB, kabS) = Kabina(); var hlava = model.Uzol("oko").localPosition; Oko = new(hlava.x, hlava.y + auto.Zdvih, -hlava.z);
         }
+        static readonly Color[] PruzinaFarby = { new(.722f, .227f, .110f), new(.07f, .22f, .62f), new(.85f, .55f, .05f) };
+        /// Časť v modeli sa volá cast_<miesto>_<možnosti>, napríklad cast_predok_12 je na aute pri možnosti 1 aj 2.
+        bool Namontovane(string meno) { var p = meno.Split('_'); return Enum.TryParse(p[1], true, out Cast c) && p[2].IndexOf((char)('0' + v.Zostava[c])) >= 0; }
         readonly Func<string, string, bool, Material> mat; readonly Model balenia; readonly List<GameObject> naklad = new();
         /// Ukáže korbu a náklad podľa zostavy. Každý druh materiálu má jednu sieť, ktorú zdieľajú všetky kusy.
         public void Naloz()
@@ -78,7 +82,7 @@ namespace Dolina.Kreslenie
         double kapota; public bool Kapota; // otvorená
         public void Kresli(double dt)
         {
-            Spina.Krok(dt, auto); auto.Poloha(auto.Ram, out var rp, out var rq); double3 R(double3 b) => rp + V.Rot(rq, b * K); double3 rx = V.Rot(rq, X), ry = V.Rot(rq, Y); Daj("ram", rp, rq); var rd = v.Riadenie;
+            Spina.Krok(dt, auto); auto.Poloha(auto.Ram, out var rp0, out var rq); double3 rx = V.Rot(rq, X), ry = V.Rot(rq, Y), rp = rp0 + ry * auto.Zdvih; double3 R(double3 b) => rp + V.Rot(rq, b * K); Daj("ram", rp, rq); var rd = v.Riadenie; // rp0: ramená držia na závesoch pod zdvihnutým rámom
             for (int a = 0; a < D.N; a++) { auto.Poloha(auto.TelOs(a), out var p, out var q); Daj("os" + a, p, q); }
             for (int q = 0; q < D.Capov; q++) { auto.Poloha(auto.TelCap(q), out var p, out var o); Daj("cap" + D.Riadene[q >> 1] + (q & 1), p, o); }
             Otoc("stlpik", Prevod.X(rd.Volant * 15)); Otoc("volant", Prevod.Y(-rd.Volant * 15)); double kard = auto.Kardan0 + (auto.Kardan - auto.Kardan0) * auto.Medzi; Otoc("zotrvacnik", Prevod.X(kard)); Otoc("hriadel", Prevod.X(kard));
@@ -89,7 +93,7 @@ namespace Dolina.Kreslenie
                 double3 tl = A(rd.NaCape(0, rd.Skut[q * 2], Riadenie.SpojK(-1))), tr = A(rd.NaCape(1, rd.Skut[q * 2 + 1], Riadenie.SpojK(1))); Mier("spojovacka" + q, tl, tr - tl, Y); double3 d0 = A(new(.19, .097, -.03)), d1 = tl + (tr - tl) * .8 + V.Rot(aq, Y) * (.038 * K); Mier("tlmicRD" + q, d0, d1 - d0, Y); Mier("tlmicRH" + q, d1, d0 - d1, Y);
                 if (q > 0) { var p0 = R(Riadenie.BodPaky(rd.Osi[0], rd.Osi[0].Uhol)); Mier("relay", p0, R(Riadenie.BodPaky(o, o.Uhol)) - p0, Y); }
             }
-            int c = 0; foreach (var t in D.Ramena()) { auto.Poloha(auto.TelOs(t.Os), out var ap, out var aq); var b = R(t.B); Mier("rameno" + t.Os + c, b, ap + V.Rot(aq, t.A * K) - b, ry); c = (c + 1) % 5; }
+            int c = 0; foreach (var t in D.Ramena()) { auto.Poloha(auto.TelOs(t.Os), out var ap, out var aq); var b = rp0 + V.Rot(rq, t.B * K); Mier("rameno" + t.Os + c, b, ap + V.Rot(aq, t.A * K) - b, ry); c = (c + 1) % 5; }
 
             for (int a = 0; a < D.N; a++)
             {
@@ -99,7 +103,7 @@ namespace Dolina.Kreslenie
                     int s = i * 2 - 1, w = a * 2 + i; var tl = D.Tlmic(a, s); double3 p = R(tl.B), q = A(tl.A); Mier("tlmicH" + a + i, p, q - p, rx); Mier("tlmicD" + a + i, q, p - q, rx);
                     var pr = D.Pruzina(a, s); double3 pt = R(pr.B), pb = A(pr.A); pruz[0] = Prevod.Web(pt, K); pruz[1] = Prevod.Web(ry); pruz[2] = Prevod.Web(pb); pruz[3] = Prevod.Web(hore); pruziny[w].SetVectorArray(PRUZ, pruz); rpPruz.matProps = pruziny[w]; rpPruz.worldBounds = new Bounds(Prevod.P((pt + pb) / 2), Vector3.one * (float)K); if (!Vykreslenie.Naprazdno) Graphics.RenderMesh(rpPruz, zavit, 0, Matrix4x4.identity);
                     // koleso
-                    auto.Poloha(auto.TelKoleso(w), out var wp, out var wq); Daj("koleso" + a + i, wp, wq); double3 kz = V.Rot(wq, Z), ky = V.Norm(Y - kz * kz.y), kx = math.cross(ky, kz); auto.Odtlacok(wp, wq, odtlacok); blok.SetFloatArray(ZEM, odtlacok); blok.SetVector(KP, Prevod.Web(wp, K)); blok.SetVector(KX, Prevod.Web(kx)); blok.SetVector(KY, Prevod.Web(ky)); blok.SetVector(KZ, Prevod.Web(kz)); pneu[w]?.SetPropertyBlock(blok);
+                    auto.Poloha(auto.TelKoleso(w), out var wp, out var wq); Daj("koleso" + a + i, wp, wq); double3 kz = V.Rot(wq, Z), ky = V.Norm(Y - kz * kz.y), kx = math.cross(ky, kz); auto.Odtlacok(wp, wq, odtlacok); blok.SetFloatArray(ZEM, odtlacok); blok.SetVector(KP, Prevod.Web(wp, auto.Polomer / Podvozok.R0)); blok.SetVector(KX, Prevod.Web(kx)); blok.SetVector(KY, Prevod.Web(ky)); blok.SetVector(KZ, Prevod.Web(kz)); pneu[w]?.SetPropertyBlock(blok);
                     double th = auto.Natoc0[w] + (auto.Natoc[w] - auto.Natoc0[w]) * auto.Medzi;
                     if (n.Riadenie > 0) { var kb = V.Rot(V.Inv(aq), V.Rot(wq, X)); var ka = V.Norm(math.cross(Z, kb)); Natoc("kriz" + a + i, Prevod.Baza(math.cross(ka, kb), ka, kb)); vnut[w] = th + V.Wrap(math.atan2(ka.x, ka.y) - th); } else vnut[w] = th; // kríž je kolmý na oba hriadele
                     Otoc("polos" + a + i, Prevod.Z(-vnut[w]));

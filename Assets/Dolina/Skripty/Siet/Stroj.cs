@@ -18,16 +18,21 @@ namespace Dolina.Siet
         public Stroj(int id, Zostava z, Krajina svet) { Id = id; this.svet = svet; vodic = new Vodic(z, svet) { VedieKolaje = false }; Druhe(); }
         public void Dispose() { vodic?.Dispose(); vodic = null; }
 
-        /// Vozidlo, motor, korba a náklad ako text: chodí po sieti a tak sa aj ukladá.
-        public static string Text(Zostava z) => $"{z.Podvozok.Id}|{z.Motor.Id}|{z.KorbaId}|{string.Join(",", z.Naklad.Veci.Select(k => k.Odkial == "" ? k.Typ.Id : k.Typ.Id + "@" + k.Odkial))}";
-        /// Čo príde zo siete alebo z uloženej hry, tomu sa neverí: neznáme vozidlo znamená null, neznámy náklad sa vynechá.
+        /// Vozidlo, motor, korba, náklad a ostatné časti ako text: chodí po sieti a tak sa aj ukladá.
+        public static string Text(Zostava z) => $"{z.Podvozok.Id}|{z.Motor.Id}|{z.KorbaId}|{string.Join(",", z.Naklad.Veci.Select(k => k.Odkial == "" ? k.Typ.Id : k.Typ.Id + "@" + k.Odkial))}|{string.Concat(z.Moznosti)}";
+        /// V starších uložených hrách časti chýbajú, vtedy má auto všetko, čo vtedy vedelo. Čo príde zo siete alebo z uloženej hry, tomu sa neverí: neznáme vozidlo znamená null, neznámy náklad sa vynechá.
         public static Zostava Zo(string s)
         {
-            var p = (s ?? "").Split('|'); if (p.Length != 4 || !Katalog.Vozidla.Any(v => v.Id == p[0])) return null; var z = new Zostava(p[0], Katalog.Motory.Any(m => m.Id == p[1]) ? p[1] : null, p[2]); z.Naklad.Uloz(p[3].Split(',').Take(6).Select(q => q.Split('@')).Select(q => new Kus { Typ = Array.Find(Naklad.Typy, t => t.Id == q[0]), Odkial = q.Length == 2 && q[1].Length < 24 ? q[1] : "" }).Where(k => k.Typ != null)); return z;
+            var p = (s ?? "").Split('|'); if (p.Length is not (4 or 5) || !Katalog.Vozidla.Any(v => v.Id == p[0])) return null; int[] c = null; if (p.Length == 5) { if (p[4].Length != Casti.Vymennych) return null; c = p[4].Select(q => q - '0').ToArray(); for (int i = 0; i < c.Length; i++) if (c[i] < 0 || c[i] >= Casti.Pre(p[0], (Cast)(i + 2)).Length) return null; }
+            var z = new Zostava(p[0], p[1], p[2], c); if (!z.Sedi(Cast.Pneu, z[Cast.Pneu])) return null; z.Naklad.Uloz(p[3].Split(',').Take(6).Select(q => q.Split('@')).Select(q => new Kus { Typ = Array.Find(Naklad.Typy, t => t.Id == q[0]), Odkial = q.Length == 2 && q[1].Length < 24 ? q[1] : "" }).Where(k => k.Typ != null)); return z;
         }
-        /// Vymeniteľné podvozky: starý pickup má dva, starý nákladiak tiež.
-        public static readonly string[][] Podvozky = { new[] { "4x4", "6x6g" }, new[] { "6x6", "8x8" } }; public static string Zaklad(int id) => Podvozky[id][0];
-        public bool Hodi(Zostava z) => z != null && Podvozky[Id].Contains(z.Podvozok.Id);
+        /// Všetky vozidlá v doline podľa čísla. S prvými dvomi sa začína, ostatné stoja pri garáži na predaj.
+        public static readonly string[] Vozidla = { "4x4", "6x6", "6x6g", "8x8" }; public const int Pociatocnych = 2;
+        public bool Hodi(Zostava z) => z != null && z.Podvozok.Id == Vozidla[Id];
+        /// Ako auto vyzerá v novej hre: prvé dve sú staré a holé, tie na predaj majú redukciu a terénne pneumatiky.
+        public static Zostava Zaciatocna(int id) => id < Pociatocnych ? Zostava.Stara(Vozidla[id]) : new Zostava(Vozidla[id], vybava: new[] { 1, 0, 0, 1, 1, 0, 0, 0 });
+        /// false: auto stojí na predaj, dá sa len pozerať a kúpiť
+        public bool Vlastne = true; public bool Pouzitelne => Vidno && Vlastne;
 
         public Lano Lano => Moje ? vodic.Auto.Lano : Duch.Teraz?.Lano; public double Palivo { get => Vodic.Palivo; set => Vodic.Palivo = value; }
         public void Kde(out double x, out double y, out double z, out double yaw) { var a = Vodic.Auto; a.Poloha(a.Ram, out var p, out var q); var f = V.Rot(q, new double3(1, 0, 0)); x = p.x; y = p.y; z = p.z; yaw = Math.Atan2(-f.z, f.x); }
@@ -47,7 +52,7 @@ namespace Dolina.Siet
         }
         void Novy(Zostava z, Vodic stary, double3 stred, double yaw, Faza faza)
         {
-            double zdvih = Zdvih; vodic = new Vodic(z, svet) { VedieKolaje = false }; vodic.Palivo = Math.Min(stary.Palivo, z.Typ.Nadrz); vodic.Servis.Prevezmi(stary.Servis); double m = z.Podvozok.Stred * z.Podvozok.K; Postav(stred.x - Math.Cos(yaw) * m, stred.z + Math.Sin(yaw) * m, yaw); if (faza != Faza.Volne) { Uchop(); Faza = faza == Faza.Prisun ? Faza.Zdvih : faza; Zdvih = zdvih; Zdvihni(); } Revizia++; Druhe();
+            double zdvih = Zdvih; vodic = new Vodic(z, svet) { VedieKolaje = false }; vodic.Palivo = Math.Min(stary.Palivo, z.Nadrz); vodic.Servis.Prevezmi(stary.Servis); double m = z.Podvozok.Stred * z.Podvozok.K; Postav(stred.x - Math.Cos(yaw) * m, stred.z + Math.Sin(yaw) * m, yaw); if (faza != Faza.Volne) { Uchop(); Faza = faza == Faza.Prisun ? Faza.Zdvih : faza; Zdvih = zdvih; Zdvihni(); } Revizia++; Druhe();
         }
         /// Auto na rampe stojí tak, ako sadlo na zem, len vyššie.
         internal void Zdvihni() { var a = vodic.Auto; if (!a.Drzane) return; a.Drz(new double3(zem.x, zem.y + Zdvih, zem.z), zemQ); Obnov(); }

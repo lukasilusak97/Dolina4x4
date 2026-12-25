@@ -28,11 +28,16 @@ namespace Dolina.Editor
             catch (Exception e) { Debug.LogException(e); zle = 99; }
             Debug.Log($"SKUSKA koniec, zlých: {zle}"); if (UnityEngine.Application.isBatchMode) EditorApplication.Exit(zle > 0 ? 1 : 0);
         }
+        /// Najrovnejšie miesto v doline; stromy z neho zmiznú.
+        internal static (double x, double z) Rovina(Krajina k)
+        {
+            double nx = 0, nz = 0, rovno = 1e9; for (int i = -900; i < 900; i += 20) for (int j = -900; j < 900; j += 20) { if (k.Voda.V(i, j) > -90 || k.Stavby.sklady.Any(q => Math.Abs(q.x - i) + Math.Abs(q.z - j) < 220)) continue; double lo = 1e9, hi = -1e9, bl = 0; int strom = 0; for (int a = -40; a <= 40; a += 8) for (int b = -40; b <= 40; b += 8) { double y = k.Zem(i + a, j + b, out var p); lo = Math.Min(lo, y); hi = Math.Max(hi, y); bl += p.Blato; } k.Prekazky(i, j, 45, _ => strom++); double s = hi - lo + bl * .2 + strom * .5; if (s < rovno) { rovno = s; nx = i; nz = j; } }
+            Array.Fill(k.Stromy.Druh, Rastlina.Krik); Debug.Log($"SKUSKA rovina {nx} {nz}, známka {rovno:0.0}"); return (nx, nz);
+        }
         /// Ako auto zatáča: polomer a náklon pri plnom volante v rôznych rýchlostiach. -executeMethod Dolina.Editor.Skuska.Zatacanie
         public static void Zatacanie()
         {
-            var k = Krajina.Nacitaj(); double nx = 0, nz = 0, rovno = 1e9; for (int i = -900; i < 900; i += 20) for (int j = -900; j < 900; j += 20) { if (k.Voda.V(i, j) > -90 || k.Stavby.sklady.Any(q => Math.Abs(q.x - i) + Math.Abs(q.z - j) < 220)) continue; double lo = 1e9, hi = -1e9, bl = 0; int strom = 0; for (int a = -40; a <= 40; a += 8) for (int b = -40; b <= 40; b += 8) { double y = k.Zem(i + a, j + b, out var p); lo = Math.Min(lo, y); hi = Math.Max(hi, y); bl += p.Blato; } k.Prekazky(i, j, 45, _ => strom++); double s = hi - lo + bl * .2 + strom * .5; if (s < rovno) { rovno = s; nx = i; nz = j; } }
-            Array.Fill(k.Stromy.Druh, Rastlina.Krik); Debug.Log($"SKUSKA rovina {nx} {nz}, známka {rovno:0.0}");  foreach (var id in Katalog.Vozidla.Select(q => q.Id)) foreach (bool plne in new[] { false, true }) foreach (double sila in new[] { .3, .6, 1 }) foreach (int smer in new[] { -1, 1 })
+            var k = Krajina.Nacitaj(); var (nx, nz) = Rovina(k); foreach (var id in Katalog.Vozidla.Select(q => q.Id)) foreach (bool plne in new[] { false, true }) foreach (double sila in new[] { .3, .6, 1 }) foreach (int smer in new[] { -1, 1 })
             {
                 using var v = new Vodic(new Zostava(id, korba: id[0] == '4' ? null : "valnik"), k); if (plne) foreach (var t in Naklad.Typy) v.Zostava.Naklad.Pridaj(t); v.Naloz(); v.Postav(nx - 25, nz, 0); v.Motor.Stav = StavMotora.Bezi; for (int i = 0; i < 300; i++) v.Krok(1 / 60.0, new Vstup { Plyn = true, SilaPlynu = sila }); double v0 = v.Auto.Rychlost, uhol = 0, naj = 0, naklon = 1, pred = Yaw(v), draha = 0; for (int i = 0; i < 240; i++) { v.Krok(1 / 60.0, new Vstup { Plyn = true, SilaPlynu = sila, Volant = smer }); double y = Yaw(v); uhol += V.Wrap(y - pred); pred = y; draha += v.Auto.Rychlost / 60; naklon = Math.Min(naklon, v.Auto.Vzpriamene); foreach (var c in v.Riadenie.Skut) naj = Math.Max(naj, Math.Abs(c)); }
                 Debug.Log($"SKUSKA {id} {(plne ? "naložené" : "prázdne")} {(smer > 0 ? "vpravo" : "vľavo")} z {v0 * 3.6:0} na {v.Auto.Rychlost * 3.6:0} km/h: za 4 s otočené {uhol * 57.3:0} stupňov, polomer {draha / Math.Max(.01, Math.Abs(uhol)):0.0} m, kolesá {naj * 57.3:0} stupňov, zvislosť {naklon:0.00}");

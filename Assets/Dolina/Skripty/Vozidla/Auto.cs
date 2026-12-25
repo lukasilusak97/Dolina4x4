@@ -33,15 +33,15 @@ namespace Dolina.Vozidla
         public readonly Podvozok D; public readonly Krajina Svet; public readonly ZemAuta Zem; public readonly Teleso[] Telesa; public readonly PodKolesom[] Pod; public PreZvuk Zv;
         public readonly double[] Natoc, Natoc0, Otacky, Zataz, Preklz; // kolesá: uhol, uhol v predošlom kroku, rad/s, N, m/s
         public double Rychlost, OtackyMotora, Kardan, Kardan0, Drzi, Tah, Medzi, NakladKg, Ponorene; // Medzi: podiel medzi predošlým a posledným krokom
-        readonly int n, nw, nk, kn0, hub0; readonly double k, f, tq, tau, N0, MB, F0, spK, spDoraz, spHore, spDolu, cs, IW, RR, kn, sadne, tlakVBlate, rozvor; readonly double3[] doma; readonly IReadOnlyList<Kvader> kabina;
+        readonly int n, nw, nk, kn0, hub0; readonly double k, f, tq, tau, N0, MB, F0, spK, spDoraz, spHore, spDolu, cs, IW, RR, kw, zdvih, kn, sadne, tlakVBlate, rozvor; readonly double3[] doma; readonly IReadOnlyList<Kvader> kabina; readonly Uprava U; /* namontované časti */
         readonly Tyc[] ramena; readonly Tyc[][] pruziny, tlmice; readonly RevoluteJoint[] kCapy, kNaboje; readonly double[] uhol, skrut, uzav, brzd; readonly double2[] behun;
         World svet; HeightField pole; Body zem; double yaw0, zvysok; readonly List<Body> prekazky = new(); double2 stredZeme, stredPrek; readonly PodTelom[] pod;
         class PodTelom { public int B; public double Hlbka, Zem = -99, Hladina = -99, Px, Pz; }
 
-        public Auto(Podvozok d, Krajina krajina, IReadOnlyList<Kvader> kabina = null)
+        public Auto(Podvozok d, Krajina krajina, IReadOnlyList<Kvader> kabina = null, Uprava uprava = null)
         {
-            D = d; Svet = krajina; this.kabina = kabina ?? Array.Empty<Kvader>(); k = d.K; f = d.F; tq = f * k; tau = Math.Sqrt(k); N0 = d.N0; MB = d.Ram; n = d.N; nw = d.Kolies; nk = d.Capov; kn0 = 1 + n; hub0 = 1 + n + nk; RR = Podvozok.R0 * k; Zem = new ZemAuta(krajina, k);
-            F0 = MB * G / nw; spK = 25000 * f / k; spDoraz = 160000 * f / k; spHore = .075 * k; spDolu = .135 * k; cs = 2500 * f * tau / k; IW = 2.9 / 38 * d.HmKolesa * k * k; kn = Pneumatika.Tuhost * f / k; sadne = Pneumatika.Sadne * k; tlakVBlate = Math.Sqrt(f / (k * k)); rozvor = (d.Predok + d.Zadok) * k;
+            D = d; U = uprava ?? Uprava.Ziadna; Svet = krajina; this.kabina = kabina ?? Array.Empty<Kvader>(); k = d.K; f = d.F; tq = f * k; tau = Math.Sqrt(k); N0 = d.N0; MB = d.Ram; n = d.N; nw = d.Kolies; nk = d.Capov; kn0 = 1 + n; hub0 = 1 + n + nk; kw = k * U.Pneu; RR = Podvozok.R0 * kw; zdvih = U.Zdvih * k; Zem = new ZemAuta(krajina, k);
+            F0 = MB * G / nw; spK = 25000 * f / k * U.Pruzina; spDoraz = 160000 * f / k; spHore = .075 * k * U.Prepruzenie; spDolu = .135 * k * U.Prepruzenie; cs = 2500 * f * tau / k; IW = 2.9 / 38 * d.HmKolesa * k * k; kn = Pneumatika.Tuhost * f / k; sadne = Pneumatika.Sadne * kw; tlakVBlate = Math.Sqrt(f / (k * k)); rozvor = (d.Predok + d.Zadok) * k;
             Telesa = new Teleso[1 + n + nk + nw]; doma = new double3[Telesa.Length]; for (int a = 0; a < n; a++) { doma[1 + a] = new double3(d.Osi[a].X, Podvozok.R0, 0) * k; for (int s = 0; s < 2; s++) doma[hub0 + a * 2 + s] = new double3(d.Osi[a].X, Podvozok.R0, Str(s) * d.Rozchod) * k; }
             for (int i = 0; i < nk; i++) doma[kn0 + i] = new double3(d.Osi[d.Riadene[i >> 1]].X, Podvozok.R0, Str(i) * d.Cap) * k;
             Tyc M(Tyc t) => new() { Os = t.Os, A = t.A * k, B = t.B * k, L = t.L * k }; var r = new List<Tyc>(); foreach (var t in d.Ramena()) r.Add(M(t)); ramena = r.ToArray();
@@ -55,6 +55,8 @@ namespace Dolina.Vozidla
         int Nosic(int w) { int q = CapKolesa(w); return q >= 0 ? kn0 + q : 1 + (w >> 1); } // na čom je koleso uložené
         public Teleso Ram => Telesa[0]; public Teleso TelOs(int a) => Telesa[1 + a]; public Teleso TelCap(int q) => Telesa[kn0 + q]; public Teleso TelKoleso(int w) => Telesa[hub0 + w];
         public double3 VoSvete(double3 p) => p + new double3(Zem.Ox, 0, Zem.Oz);
+        /// O koľko je kabína, korba a rám vyššie než na sériovom pružení (m).
+        public double Zdvih => zdvih; public double Polomer => RR;
         /// Poloha medzi krokmi vo svete, aby bol pohyb plynulý pri každom počte snímok.
         public void Poloha(Teleso b, out double3 p, out double4 q) { p = VoSvete(b.P0 + (b.P - b.P0) * Medzi); q = V.Zmes(b.Q0, b.Q, Medzi); }
 
@@ -86,21 +88,21 @@ namespace Dolina.Vozidla
         {
             Dispose(); Zem.Ox = x; Zem.Oz = z; Lano = null; Druhi.Clear(); LanaDruhych.Clear(); yaw0 = yaw; Zem.Zabudni(); Svet.Kolaje.Stred(x, z); stredZeme = stredPrek = 1e9; uloha = -1;
             var wd = WorldDef.Default; wd.Gravity = new float3(0, (float)-G, 0); svet = World.Create(wd); double cy = Math.Cos(yaw), sy = Math.Sin(yaw); double3 Oto(double3 p) => new(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
-            double y0 = -999; for (int i = 0; i < nw; i++) { var w = Oto(doma[hub0 + i]); for (double a = -.3; a < .31; a += .1) for (double c = -.3; c < .31; c += .1) y0 = Math.Max(y0, Zem.V(w.x + a * k, w.z + c * k, out _, out _) - sadne); }
+            double y0 = -999; for (int i = 0; i < nw; i++) { var w = Oto(doma[hub0 + i]); for (double a = -.3; a < .31; a += .1) for (double c = -.3; c < .31; c += .1) y0 = Math.Max(y0, Zem.V(w.x + a * k, w.z + c * k, out _, out _) - sadne + RR - Podvozok.R0 * k); }
             double3 Kde(int i) => Oto(doma[i]) + new double3(0, y0, 0);
-            { double a = .3 * k * k, b = .1090 * rozvor * rozvor; NoveTeleso(0, Kde(0), MB, new double3(a, a + b, a / 1.91 + b) * MB, new double3(D.Tazisko * k, .70 * k, 0)); }
+            { double a = .3 * k * k, b = .1090 * rozvor * rozvor; NoveTeleso(0, Kde(0), MB, new double3(a, a + b, a / 1.91 + b) * MB, new double3(D.Tazisko * k, .70 * k + zdvih * .2, 0)); } // oceľové držiaky a nápravy ostávajú dole, ťažisko stúpne menej než rám
             double kk = k * k, ma = D.HmNapravy / 90 * kk, mk = D.HmCapu / 14 * kk; for (int a = 0; a < n; a++) NoveTeleso(1 + a, Kde(1 + a), D.HmNapravy, new double3(15, 15, 1.6) * ma, 0);
             for (int i = 0; i < nk; i++) NoveTeleso(kn0 + i, Kde(kn0 + i), D.HmCapu, new double3(.22, .22, .25) * mk, 0); for (int i = 0; i < nw; i++) NoveTeleso(hub0 + i, Kde(hub0 + i), D.HmKolesa, new double3(.6035, .6035, 1) * IW, 0);
             // dotyk pevných častí s terénom
-            var path = D.Pozdlznik(); double zs = D.Zs; for (int s = -1; s < 2; s += 2) for (int i = 1; i < path.Count; i++) Kapsula(0, new(path[i - 1], s * zs), new(path[i], s * zs), .05);
+            var path = D.Pozdlznik(); double zs = D.Zs; for (int s = -1; s < 2; s += 2) for (int i = 1; i < path.Count; i++) Kapsula(0, new(path[i - 1].x, path[i - 1].y + U.Zdvih, s * zs), new(path[i].x, path[i].y + U.Zdvih, s * zs), .05);
             foreach (var a in D.Osi) for (int s = -1; s < 2; s += 2) Kapsula(0, new(a.X - a.Sx * .68, .425, s * zs), new(a.X - a.Sx * .68, .6, s * zs), .042); // držiaky spodných ramien
-            foreach (var bx in new[] { D.Predok + .65, -D.Zadok - .65 }) Kapsula(0, new(bx, .81, -.6), new(bx, .81, .6), .06); Kapsula(0, new(.6, .64, 0), new(-.1, .60, -.05), .11);
+            foreach (var bx in new[] { D.Predok + .65, -D.Zadok - .65 }) Kapsula(0, new(bx, .81 + U.Zdvih, -.6), new(bx, .81 + U.Zdvih, .6), .06); Kapsula(0, new(.6, .64, 0), new(-.1, .60, -.05), .11);
             for (int a = 0; a < n; a++) { Kapsula(1 + a, new(0, 0, -D.Cap + .08), new(0, 0, D.Cap - .08), .045); Telesa[1 + a].Id.CreateSphereShape(Pevne(1 + a, .5), new Sphere { Center = new float3(0, 0, (float)((D.Osi[a].Predna ? D.Dz : 0) * k)), Radius = (float)(.14 * k) }); }
             { // ráfik: keď sa pneumatika úplne stlačí
                 const int m = 20; double r = (Podvozok.R0 - .11) * k; Span<float3> p = stackalloc float3[m * 2]; for (int j = 0; j < 2; j++) for (int q = 0; q < m; q++) p[j * m + q] = new float3((float)(Math.Cos((double)q / m * 2 * Math.PI) * r), (float)(Math.Sin((double)q / m * 2 * Math.PI) * r), (float)((j == 0 ? -.13 : .13) * k));
                 var h = Hull.Create(p); for (int i = 0; i < nw; i++) Telesa[hub0 + i].Id.CreateHullShape(Pevne(hub0 + i, .6), h); h.Destroy();
             }
-            foreach (var h in kabina) Kocka(Ram.Id, Pevne(0, .35), new(D.Predok * k + h.X0, h.Y0, 0), new(D.Predok * k + h.X1, h.Y1, 0), h.W, h.WHore); // kabína naráža do stromov, skál a zeme; hmotnosť nepridáva, tá je už v podvozku
+            foreach (var h in kabina) Kocka(Ram.Id, Pevne(0, .35), new(D.Predok * k + h.X0, h.Y0 + zdvih, 0), new(D.Predok * k + h.X1, h.Y1 + zdvih, 0), h.W, h.WHore); // kabína naráža do stromov, skál a zeme; hmotnosť nepridáva, tá je už v podvozku
             nakladTvary.Clear(); PrepocitajNaklad();
             foreach (var l in ramena) { var d = DistanceJointDef.Default; Spoj(ref d.Base, 0, l.Os + 1, l.B, l.A, V.Bez); d.Length = (float)l.L; d.Base.ConstraintHertz = 45; d.Base.ConstraintDampingRatio = 1; svet.CreateDistanceJoint(d); } // mierne poddajné silentbloky
             for (int i = 0; i < nk; i++)
@@ -148,10 +150,10 @@ namespace Dolina.Vozidla
         void PrepocitajNaklad()
         {
             var b = Ram; if (naklad.Count == 0 && nakladTvary.Count == 0) return; foreach (var s in nakladTvary) s.Destroy(false); nakladTvary.Clear(); double M = 0, mx = 0, F = D.Predok * k;
-            foreach (var t in naklad) { var sd = Pevne(0, .45); sd.Density = (float)(t.Kg / ((t.X1 - t.X0) * (t.Y1 - t.Y0) * 2 * t.W)); nakladTvary.Add(Kocka(b.Id, sd, new(F + t.X0, t.Y0, -t.W), new(F + t.X1, t.Y1, t.W))); M += t.Kg; mx += t.Kg * (F + (t.X0 + t.X1) / 2); }
+            foreach (var t in naklad) { var sd = Pevne(0, .45); sd.Density = (float)(t.Kg / ((t.X1 - t.X0) * (t.Y1 - t.Y0) * 2 * t.W)); nakladTvary.Add(Kocka(b.Id, sd, new(F + t.X0, t.Y0 + zdvih, -t.W), new(F + t.X1, t.Y1 + zdvih, t.W))); M += t.Kg; mx += t.Kg * (F + (t.X0 + t.X1) / 2); }
             b.Id.ApplyMassFromShapes(); b.Com = b.Id.GetLocalCenterOfMass(); b.Kg = b.Id.GetMass(); NakladKg = M; double pr = 0, za = 0; int np = 0, nz = 0; foreach (var a in D.Osi) if (a.Predna) { pr += a.X * k; np++; } else { za += a.X * k; nz++; } pr /= np; za /= nz;
             double q = M > 0 ? V.Clamp((mx / M - pr) / (za - pr), 0, 1.3) : 0; // aká časť nákladu leží na zadných nápravách
-            for (int i = 0; i < n; i++) { bool p = D.Osi[i].Predna; nq[i] = M * G * (p ? (1 - q) / np : q / nz) / 2; nh[i] = Math.Max(Math.Max(0, nq[i]), p ? .35 * M * G / np / 2 : 0) / (.5 * spHore); ntl[i] = 1 + .7 * (Math.Sqrt((spK + nh[i]) * (F0 + Math.Max(0, nq[i])) / (spK * F0)) - 1); }
+            for (int i = 0; i < n; i++) { bool p = D.Osi[i].Predna; nq[i] = M * G * (p ? (1 - q) / np : q / nz) / 2; nh[i] = Math.Max(Math.Max(0, nq[i]), p ? .35 * M * G / np / 2 : 0) / (.0375 * k) * U.Pera; ntl[i] = 1 + .7 * (Math.Sqrt((spK + nh[i]) * (F0 + Math.Max(0, nq[i])) / (spK * F0)) - 1); }
         }
 
         // ---------- krok ----------

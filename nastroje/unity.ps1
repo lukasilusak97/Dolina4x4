@@ -7,5 +7,5 @@ if (-not $Bez) { $a += '-quit' } # bez -quit len pre metódy, ktoré bežia viac
 if ($Len) { $a += '-len', $Len } # len niektoré snímky
 if (-not $Grafika) { $a += '-nographics' }
 $p = Start-Process "C:\Program Files\Unity\Hub\Editor\$verzia\Editor\Unity.exe" -PassThru -WindowStyle Hidden -ArgumentList $a; $p.WaitForExit()
-Select-String -Path $log -Pattern "$Vzor|error CS\d+|Shader error|^\w*Exception|^  at Dolina" -CaseSensitive | Select-Object -Unique -First 60 | ForEach-Object { $_.Line }
+Select-String -Path $log -Pattern "$Vzor|error CS\d+|Shader error|^\w*Exception|^  at Dolina" -CaseSensitive | Select-Object -Unique -First 200 | ForEach-Object { $_.Line }
 exit $p.ExitCode

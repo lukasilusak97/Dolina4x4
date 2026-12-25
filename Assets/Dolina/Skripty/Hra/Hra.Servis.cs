@@ -47,7 +47,7 @@ namespace Dolina
             }
             foreach (var s in Park.Stroje)
             { // miesto na veci je na boku za dverami
-                if (!s.Vidno || s.Faza != Faza.Volne || math.length(s.Stred - Chodec.P) > 9) continue; int i = 0; double strana = V.Rot(V.Inv(s.Druhy.Q), Chodec.P - s.Druhy.P).z < 0 ? -1 : 1, ox = OkoX(s); double3 Miesto(int k) => s.Druhy.P + V.Rot(s.Druhy.Q, new double3(ox - (s.Vodic.Zostava.Podvozok.Nakladiak ? 1.3 : .95) - k * .42, 1.0, strana * s.Druhy.Obrys.W));
+                if (!s.Pouzitelne || s.Faza != Faza.Volne || math.length(s.Stred - Chodec.P) > 9) continue; int i = 0; double strana = V.Rot(V.Inv(s.Druhy.Q), Chodec.P - s.Druhy.P).z < 0 ? -1 : 1, ox = OkoX(s); double3 Miesto(int k) => s.Druhy.P + V.Rot(s.Druhy.Q, new double3(ox - (s.Vodic.Zostava.Podvozok.Nakladiak ? 1.3 : .95) - k * .42, 1.0, strana * s.Druhy.Obrys.W));
                 foreach (var q in Tovary.Vo(s.Id)) { int id = q.Id; if (v == null) daj(Miesto(i), 2.3, q.Typ.Id, () => Ziadaj(Ukon.Vezmi, id), Ostalo(q)); i++; } if (v != null && i < Tovary.VAute) { int auto = s.Id; daj(Miesto(0), 2.3, "debna", () => { Dolial(); Ziadaj(Ukon.DoAuta, v.Id, default, auto); }, $"{i} / {Tovary.VAute}"); }
             }
         }
